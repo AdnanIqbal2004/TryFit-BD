@@ -6,6 +6,19 @@ router = APIRouter(prefix="/api", tags=["health"])
 
 
 @router.get("/health")
-def health(request: Request) -> dict[str, str | bool]:
+def health(request: Request) -> dict:
     engine = request.app.state.tryon_engine
-    return {"status": "ok", "model_available": bool(getattr(engine, "model_available", False)), "model_name": str(getattr(engine, "model_name", "unselected")), "device": str(getattr(engine, "runtime", getattr(engine, "device", "unconfigured"))), "message": ""}
+    settings = request.app.state.settings
+    return {
+        "status": "ok",
+        "model_available": bool(getattr(engine, "model_available", False)),
+        "model_name": str(getattr(engine, "model_name", "unselected")),
+        "device": str(getattr(engine, "runtime", getattr(engine, "device", "unconfigured"))),
+        "message": "",
+        "upload_limits": {
+            "max_bytes": settings.max_upload_bytes,
+            "min_width": settings.min_image_width,
+            "min_height": settings.min_image_height,
+            "max_pixels": settings.max_image_pixels,
+        },
+    }

@@ -136,6 +136,9 @@ class SaaSStore:
             user_columns = {column["name"] for column in db.execute("PRAGMA table_info(users)")}
             if "is_platform_owner" not in user_columns:
                 db.execute("ALTER TABLE users ADD COLUMN is_platform_owner INTEGER NOT NULL DEFAULT 0 CHECK(is_platform_owner IN (0, 1))")
+            if "phone_number" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN phone_number TEXT")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone_number)")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_single_platform_owner ON users(is_platform_owner) WHERE is_platform_owner = 1")
 
     @staticmethod
@@ -169,6 +172,22 @@ class SaaSStore:
     def get_user_by_email(self, email: str) -> dict | None:
         with self._connection() as db:
             return self._dict(db.execute("SELECT id,full_name,email,password_hash,email_verified_at,created_at,disabled_at,is_platform_owner FROM users WHERE email=? COLLATE NOCASE", (email.lower().strip(),)).fetchone())
+
+    def get_user_by_phone(self, phone_number: str) -> dict | None:
+        with self._connection() as db:
+            return self._dict(db.execute(
+                "SELECT id,full_name,email,password_hash,email_verified_at,disabled_at,is_platform_owner "
+                "FROM users WHERE phone_number=?",
+                (phone_number,),
+            ).fetchone())
+
+    def set_user_phone(self, user_id: str, current_password_hash: str, phone_number: str | None) -> bool:
+        with self._connection() as db:
+            return db.execute(
+                "UPDATE users SET phone_number=? WHERE id=? AND password_hash=? "
+                "AND disabled_at IS NULL AND is_platform_owner=0 AND email_verified_at IS NOT NULL",
+                (phone_number, user_id, current_password_hash),
+            ).rowcount == 1
 
     def create_platform_owner(self, full_name: str, email: str, password_hash: str) -> bool:
         now = utc_now()
@@ -242,7 +261,7 @@ class SaaSStore:
     def get_session_user(self, token_hash: str) -> dict | None:
         with self._connection() as db:
             row = db.execute(
-                "SELECT u.id,u.full_name,u.email,u.email_verified_at,u.created_at,u.is_platform_owner,s.expires_at "
+                "SELECT u.id,u.full_name,u.email,u.email_verified_at,u.created_at,u.is_platform_owner,u.phone_number,s.expires_at "
                 "FROM sessions s JOIN users u ON u.id=s.user_id "
                 "WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL",
                 (token_hash, utc_now()),

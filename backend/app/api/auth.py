@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import hmac
 import re
+from sqlite3 import IntegrityError
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -14,6 +15,7 @@ from app.services.saas_store import SaaSStore
 
 router = APIRouter(prefix="/api/auth", tags=["merchant accounts"])
 MIN_PASSWORD_LENGTH = 8
+DUMMY_PASSWORD_HASH = hash_password(new_token())
 
 class RegisterBody(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
@@ -25,6 +27,14 @@ class RegisterBody(BaseModel):
 class Credentials(BaseModel):
     email: str
     password: str
+
+class PhoneCredentials(BaseModel):
+    phone_number: str = Field(max_length=40)
+    password: str = Field(max_length=256)
+
+class PhoneChange(BaseModel):
+    phone_number: str | None = Field(max_length=40)
+    current_password: str = Field(max_length=256)
 
 class EmailBody(BaseModel):
     email: str
@@ -60,6 +70,22 @@ def _email(value: str) -> str:
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
         raise HTTPException(422, "Enter a valid email address.")
     return value
+
+def _bangladesh_mobile(value: str) -> str:
+    compact = re.sub(r"[\s().-]", "", value.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")))
+    match = re.fullmatch(r"(?:\+880|00880|880|0)(1[0-9]{9})", compact)
+    if not match:
+        raise HTTPException(422, "Enter a Bangladesh mobile number like 01712345678 or +8801712345678.")
+    return "+880" + match.group(1)
+
+def _phone_account(request: Request) -> dict:
+    raw = request.cookies.get(SESSION_COOKIE)
+    user = _store(request).get_session_user(token_digest(raw)) if raw else None
+    if not user or not user["email_verified_at"]:
+        raise HTTPException(401, "Sign in with a verified account to continue.")
+    if user["is_platform_owner"]:
+        raise HTTPException(403, "Platform owners sign in with email.")
+    return user
 
 def _expiry(minutes: int) -> str:
     return (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
@@ -131,10 +157,10 @@ def resend_verification(body: EmailBody, request: Request):
             raise HTTPException(503, str(exc)) from exc
     return {"message": "If the account needs verification, a link has been sent.", "preview_url": preview}
 
-def _login(body: Credentials, request: Request, response: Response, *, platform_owner: bool):
-    user = _store(request).get_user_by_email(_email(body.email))
-    if not user or user["disabled_at"] or not verify_password(body.password, user["password_hash"]):
-        raise HTTPException(401, "Email or password is incorrect.")
+def _login(user: dict | None, password: str, request: Request, response: Response, *, platform_owner: bool, identifier: str = "Email"):
+    matches = verify_password(password, user["password_hash"] if user else DUMMY_PASSWORD_HASH)
+    if not user or user["disabled_at"] or not matches:
+        raise HTTPException(401, f"{identifier} or password is incorrect.")
     if not user["email_verified_at"]:
         raise HTTPException(403, "Verify your email before signing in.")
     if bool(user["is_platform_owner"]) != platform_owner:
@@ -146,12 +172,45 @@ def _login(body: Credentials, request: Request, response: Response, *, platform_
 
 @router.post("/login")
 def login(body: Credentials, request: Request, response: Response):
-    return _login(body, request, response, platform_owner=False)
+    user = _store(request).get_user_by_email(_email(body.email))
+    return _login(user, body.password, request, response, platform_owner=False)
+
+
+@router.post("/phone-login")
+def phone_login(body: PhoneCredentials, request: Request, response: Response):
+    user = _store(request).get_user_by_phone(_bangladesh_mobile(body.phone_number))
+    return _login(user, body.password, request, response, platform_owner=False, identifier="Phone number")
 
 
 @router.post("/platform-login")
 def platform_login(body: Credentials, request: Request, response: Response):
-    return _login(body, request, response, platform_owner=True)
+    user = _store(request).get_user_by_email(_email(body.email))
+    return _login(user, body.password, request, response, platform_owner=True)
+
+
+@router.get("/phone")
+def linked_phone(request: Request, response: Response):
+    user = _phone_account(request)
+    response.headers["Cache-Control"] = "no-store"
+    return {"phone_number": user["phone_number"]}
+
+
+@router.put("/phone")
+def update_phone(body: PhoneChange, request: Request, response: Response):
+    session_user = _phone_account(request)
+    store = _store(request)
+    user = store.get_user(session_user["id"])
+    if not user or not verify_password(body.current_password, user["password_hash"]):
+        raise HTTPException(401, "Your current password is incorrect.")
+    phone = _bangladesh_mobile(body.phone_number) if body.phone_number else None
+    try:
+        updated = store.set_user_phone(user["id"], user["password_hash"], phone)
+    except IntegrityError as exc:
+        raise HTTPException(409, "This phone number is already linked to an account.") from exc
+    if not updated:
+        raise HTTPException(409, "Your account changed. Sign in again before updating your phone.")
+    response.headers["Cache-Control"] = "no-store"
+    return {"phone_number": phone}
 
 @router.post("/logout", status_code=204)
 def logout(request: Request, response: Response):

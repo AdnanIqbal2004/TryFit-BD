@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { api } from './merchantApi'
 import { TryFitMirror, TryFitSample } from './TryFitMirror'
+import GarmentRack from './GarmentRack'
+import type { CatalogGarment } from './GarmentRack'
+import { defaultUploadLimits, readinessError, usePhotoReadiness } from './photoReadiness'
+import type { UploadLimits } from './photoReadiness'
+import photoExample from './assets/mirror-original.webp'
 
 type Job = {
   job_id: string
@@ -9,25 +14,22 @@ type Job = {
   error_message: string | null
 }
 
-type SelectedImage = { file: File; previewUrl: string }
-
 type UploadFieldProps = {
   id: string
   title: string
-  image: SelectedImage | null
+  file: File | null
+  readiness: ReturnType<typeof usePhotoReadiness>
+  issue: string
+  limits: UploadLimits
   disabled: boolean
-  onFile: (image: SelectedImage) => void
+  onFile: (file: File) => void
 }
 
-function UploadField({ id, title, image, disabled, onFile }: UploadFieldProps) {
-  const previewUrl = image?.previewUrl
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
+function UploadField({ id, title, file, readiness, issue, limits, disabled, onFile }: UploadFieldProps) {
+  const previewUrl = readiness?.previewUrl
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (file) onFile({ file, previewUrl: URL.createObjectURL(file) })
+    if (file) onFile(file)
     event.target.value = ''
   }
 
@@ -36,12 +38,17 @@ function UploadField({ id, title, image, disabled, onFile }: UploadFieldProps) {
       <h3>{title}</h3>
       <label className="upload-area" htmlFor={id}>
         <input id={id} type="file" className="visually-hidden" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={disabled} aria-label={title} onChange={handleChange} />
-        {image && previewUrl
+        {previewUrl
           ? <img src={previewUrl} alt={title + ' preview'} />
           : <span className="upload-symbol" aria-hidden="true">↑</span>}
-        <span className="upload-action">{image ? 'Change photo' : 'Choose a photo'}</span>
+        <span className="upload-action">{file ? 'Change photo' : 'Choose a photo'}</span>
       </label>
-      <p className="upload-caption" title={image?.file.name}>{image ? image.file.name : 'JPG or PNG · up to 10 MB'}</p>
+      <p className="upload-caption" title={file?.name}>{file ? file.name : `JPG or PNG · up to ${limits.max_bytes / (1024 * 1024)} MB`}</p>
+      <p className={`photo-readiness${issue ? ' photo-readiness-error' : ''}`} role="status">
+        {file && (issue || (readiness?.format
+          ? `Ready · ${readiness.format} · ${readiness.width} × ${readiness.height} px`
+          : 'Checking image…'))}
+      </p>
     </div>
   )
 }
@@ -56,8 +63,17 @@ async function responseError(response: Response): Promise<string> {
 }
 
 export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: string; onJobChange?: () => void }) {
-  const [person, setPerson] = useState<SelectedImage | null>(null)
-  const [garment, setGarment] = useState<SelectedImage | null>(null)
+  const [person, setPerson] = useState<File | null>(null)
+  const [garment, setGarment] = useState<File | null>(null)
+  const [catalogSelection, setCatalogSelection] = useState('')
+  const [loadingGarment, setLoadingGarment] = useState('')
+  const [catalogError, setCatalogError] = useState('')
+  const catalogRequest = useRef<AbortController | null>(null)
+  const [limits, setLimits] = useState(defaultUploadLimits)
+  const personReadiness = usePhotoReadiness(person, limits.max_bytes)
+  const garmentReadiness = usePhotoReadiness(garment, limits.max_bytes)
+  const personIssue = readinessError(person, personReadiness, limits)
+  const garmentIssue = readinessError(garment, garmentReadiness, limits)
   const [consent, setConsent] = useState(false)
   const [job, setJob] = useState<Job | null>(null)
   const [busy, setBusy] = useState(false)
@@ -67,13 +83,23 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
   const [modelAvailable, setModelAvailable] = useState<boolean | null>(null)
   const jobId = job?.job_id
   const activeJob = job?.status === 'waiting' || job?.status === 'processing'
+  const waiting = busy || (activeJob && !error)
+  const canSubmit = Boolean(personReadiness?.format && garmentReadiness?.format && !personIssue && !garmentIssue
+    && consent && !waiting && !loadingGarment && modelAvailable !== false)
 
   useEffect(() => {
     const request = new AbortController()
-    api<{ model_available: boolean }>('/api/health', { signal: request.signal })
-      .then(health => { if (!request.signal.aborted) setModelAvailable(health.model_available) })
+    api<{ model_available: boolean; upload_limits?: UploadLimits }>('/api/health', { signal: request.signal })
+      .then(health => {
+        if (request.signal.aborted) return
+        setModelAvailable(health.model_available)
+        if (health.upload_limits) setLimits(health.upload_limits)
+      })
       .catch(() => {})
-    return () => request.abort()
+    return () => {
+      request.abort()
+      catalogRequest.current?.abort()
+    }
   }, [])
 
   useEffect(() => {
@@ -144,9 +170,37 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
     onJobChange?.()
   }
 
+  function selectUploadedGarment(file: File | null) {
+    catalogRequest.current?.abort()
+    setCatalogSelection('')
+    setCatalogError('')
+    setLoadingGarment('')
+    setGarment(file)
+  }
+
+  async function selectCatalogGarment(item: CatalogGarment) {
+    catalogRequest.current?.abort()
+    const request = new AbortController()
+    catalogRequest.current = request
+    setLoadingGarment(item.id)
+    setCatalogError('')
+    try {
+      const response = await fetch(item.image, { signal: request.signal })
+      if (!response.ok) throw new Error('Could not load this garment. Try selecting it again.')
+      const blob = await response.blob()
+      if (request.signal.aborted) return
+      setGarment(new File([blob], `${item.name}.jpg`, { type: 'image/jpeg' }))
+      setCatalogSelection(item.id)
+    } catch {
+      if (!request.signal.aborted) setCatalogError('Could not load this garment. Try selecting it again.')
+    } finally {
+      if (!request.signal.aborted) setLoadingGarment('')
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!person || !garment || !consent || busy || (activeJob && !error)) return
+    if (!person || !garment || !canSubmit) return
 
     setBusy(true)
     setError('')
@@ -155,12 +209,12 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
       const form = new FormData()
       form.set('consent', 'true')
       form.set('category', 'upper')
-      form.set('person_image', person.file)
-      form.set('garment_image', garment.file)
+      form.set('person_image', person)
+      form.set('garment_image', garment)
       const response = await fetch('/api/jobs', { method: 'POST', body: form, headers: { 'X-Organization-Id': workspaceId } })
       if (!response.ok) throw new Error(await responseError(response))
       const created: { job_id: string; status: Job['status'] } = await response.json()
-      setSubmittedPerson({ jobId: created.job_id, file: person.file })
+      setSubmittedPerson({ jobId: created.job_id, file: person })
       setJob({ job_id: created.job_id, status: created.status, error_message: null })
       onJobChange?.()
     } catch (cause) {
@@ -176,7 +230,7 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
     try {
       await removeJob()
       setPerson(null)
-      setGarment(null)
+      selectUploadedGarment(null)
       setConsent(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not delete the job.')
@@ -185,7 +239,6 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
     }
   }
 
-  const waiting = busy || (activeJob && !error)
   const result = job?.status === 'done' && resultImage?.jobId === job.job_id ? resultImage : null
   const message = error || job?.error_message
   const status = job?.status === 'waiting' ? 'Your request is in the queue.'
@@ -198,22 +251,28 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
       <div className="site-width">
         <div className="studio-heading">
           <h2 id="try-on-title">The fitting room</h2>
-          <p>Upload your photo and a separate image of an upper-body garment.</p>
+          <p>Upload your photo, then pick a garment from the rack or add your own.</p>
         </div>
         {modelAvailable === false && <p className="runtime-note" role="status">Live previews are currently unavailable on this server. Open the sample below to see the TryFit Mirror.</p>}
         <TryFitSample />
+        <GarmentRack onSelect={selectCatalogGarment} selected={catalogSelection} loading={loadingGarment} disabled={waiting} />
+        {catalogError && <p className="photo-readiness photo-readiness-error" role="alert">{catalogError}</p>}
         <div className="studio-grid">
           <form className="studio-form" onSubmit={submit}>
             <div className="upload-grid">
-              <UploadField id="person-image" title="Your photo" image={person} disabled={waiting} onFile={setPerson} />
-              <UploadField id="garment-image" title="Garment image" image={garment} disabled={waiting} onFile={setGarment} />
+              <UploadField id="person-image" title="Your photo" file={person} readiness={personReadiness} issue={personIssue} limits={limits} disabled={waiting} onFile={setPerson} />
+              <UploadField id="garment-image" title="Garment image" file={garment} readiness={garmentReadiness} issue={garmentIssue} limits={limits} disabled={waiting} onFile={selectUploadedGarment} />
             </div>
+            <details className="photo-guide">
+              <summary>What makes a good photo?</summary>
+              <div><img src={photoExample} alt="Example of a front-facing person photo" loading="lazy" /><p>Face the camera with your shoulders and upper body visible. Keep your arms relaxed and use even lighting.</p></div>
+            </details>
             <label className="consent">
               <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
               <span>I have permission to use these images and consent to temporary processing. Images are excluded from model training.</span>
             </label>
             <div className="studio-actions">
-              <button className="button button-primary" type="submit" disabled={!person || !garment || !consent || waiting}>
+              <button className="button button-primary" type="submit" disabled={!canSubmit}>
                 {waiting ? 'Working…' : 'Create preview'} <span aria-hidden="true">↗</span>
               </button>
               {(job || person || garment) && <button className="text-link delete-button" type="button" onClick={deleteImages} disabled={busy}>Delete images &amp; reset</button>}

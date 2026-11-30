@@ -1,0 +1,35 @@
+.garment-rack { margin-block: 25px; }
+.garment-rack-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-bottom: 13px; }
+.garment-rack-heading h3 { font: 400 clamp(27px, 4vw, 44px)/1.05 var(--display); }
+.garment-rack-heading p { color: #e0cddc; font-size: 14px; }
+.garment-rack-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.rack-card { min-width: 0; border: 1px solid #705a70; border-radius: 10px; overflow: hidden; background: var(--surface); }
+.rack-card-selected { border-color: #f3cddd; }
+.rack-card img { display: block; width: 100%; height: clamp(120px, 20vw, 228px); object-fit: contain; background: #e6e1dc; }
+.rack-card-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; padding: 9px 12px; font-size: 14px; }
+.rack-select { border: 1px solid #a2829d; border-radius: 6px; background: transparent; color: #f7dfec; padding: 5px 9px; }
+.rack-select:hover:not(:disabled), .rack-select[aria-pressed="true"] { background: #f3cddd; color: #31232f; }
+.rack-select:disabled { opacity: .65; }
+.photo-readiness { margin-top: 6px; font-size: 12px; color: #e2f2d8; }
+.photo-readiness-error { color: #ffd2cc; }
+.photo-guide, .pipeline-guide { color: #ead6e6; font-size: 13px; }
+.photo-guide { margin-top: 13px; }
+.photo-guide summary, .pipeline-guide summary { cursor: pointer; font-weight: 700; }
+.photo-guide > div { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.photo-guide img { width: 52px; border-radius: 4px; }
+.pipeline-guide { grid-column: 1 / -1; border-top: 1px solid #715b71; padding-top: 12px; }
+.pipeline-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 12px 0 0; list-style: none; }
+.pipeline-grid img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: #e7e0da; border-radius: 5px; margin-bottom: 7px; }
+.pipeline-grid p { color: #e0cddc; font-size: 12px; }
+.pipeline-mask { position: relative; }
+.pipeline-mask::after {
+  position: absolute; inset: 0;
+  background: #ff6e91b0;
+  clip-path: polygon(42% 20%, 55% 20%, 65% 24%, 68% 36%, 68% 50%, 61% 52%, 37% 52%, 32% 49%, 32% 36%, 35% 24%);
+  content: '';
+}
+@media (max-width: 500px) {
+  .garment-rack-grid { gap: 6px; }
+  .rack-card-info { padding: 7px; font-size: 12px; }
+  .pipeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

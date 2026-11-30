@@ -50,6 +50,40 @@ def test_signup_rejects_global_admin_selection(api_client):
     assert response.status_code == 422
 
 
+def test_linked_phone_sign_in_and_removal(api_client):
+    auth = "/api/auth"
+    phone = f"{auth}/phone"
+    phone_login = f"{auth}/phone-login"
+    password = "test-password-2026"
+    change = {"phone_number": "01712-345678", "current_password": password}
+
+    assert api_client.put(phone, json=change).status_code == 401
+    customer = sign_in_account(api_client, account_type="customer")
+    assert api_client.get(phone).json() == {"phone_number": None}
+    denied = api_client.put(phone, json={**change, "current_password": "wrong"})
+    assert denied.status_code == 401
+    assert api_client.put(phone, json={**change, "phone_number": "123"}).status_code == 422
+    saved = api_client.put(phone, json=change)
+    assert saved.status_code == 200
+    assert saved.json() == {"phone_number": "+8801712345678"}
+    api_client.post(f"{auth}/logout")
+
+    sign_in_account(api_client, account_type="merchant")
+    assert api_client.put(phone, json={**change, "phone_number": "+880 1712 345678"}).status_code == 409
+    api_client.post(f"{auth}/logout")
+
+    failed = api_client.post(phone_login, json={"phone_number": "01712345678", "password": "wrong"})
+    assert failed.status_code == 401
+    signed_in = api_client.post(phone_login, json={"phone_number": "০১৭১২৩৪৫৬৭৮", "password": password})
+    assert signed_in.status_code == 200
+    assert signed_in.json()["user"]["id"] == customer["user"]["id"]
+    assert api_client.get(phone).json() == saved.json()
+    assert api_client.put(phone, json={**change, "phone_number": None}).json() == {"phone_number": None}
+    api_client.post(f"{auth}/logout")
+    assert api_client.post(phone_login, json={"phone_number": "01712345678", "password": password}).status_code == 401
+    assert api_client.post(f"{auth}/login", json={"email": "customer@example.test", "password": password}).status_code == 200
+
+
 def test_platform_overview_requires_configured_owner_session(api_client, settings):
     path = "/api/platform/overview"
     assert api_client.get(path).status_code == 401

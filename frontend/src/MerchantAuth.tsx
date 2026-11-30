@@ -15,6 +15,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
   const [busy, setBusy] = useState(false)
   const [accountType, setAccountType] = useState<'customer' | 'merchant'>('customer')
   const [showPassword, setShowPassword] = useState(false)
+  const [signInMethod, setSignInMethod] = useState<'email' | 'phone'>('email')
   const [action, search = ''] = route.split('?')
   const token = new URLSearchParams(search).get('token')
   const verify = action === '#verify-email'
@@ -26,6 +27,8 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
   const needsName = ownerSetup || (!actionPage && mode === 'register') || (invite && !session)
   const needsPassword = ownerSetup || reset || (invite && !session) || (!actionPage && (mode === 'register' || mode === 'login'))
   const createsPassword = ownerSetup || reset || invite || mode === 'register'
+  const canChooseSignIn = !actionPage && !ownerSignIn && mode === 'login'
+  const phoneSignIn = canChooseSignIn && signInMethod === 'phone'
 
   function changeMode(next: Mode) {
     setMode(next)
@@ -56,7 +59,8 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
         window.history.replaceState(null, '', ownerSetup ? '#platform' : '#merchant')
         window.dispatchEvent(new HashChangeEvent('hashchange'))
       } else if (mode === 'login') {
-        onSession(await api<Session>(ownerSignIn ? '/api/auth/platform-login' : '/api/auth/login', postJson(values)))
+        const endpoint = ownerSignIn ? 'platform-login' : phoneSignIn ? 'phone-login' : 'login'
+        onSession(await api<Session>('/api/auth/' + endpoint, postJson(values)))
       } else {
         const endpoint = mode === 'register' ? 'register' : mode === 'forgot' ? 'password-reset/request' : 'resend-verification'
         setMessage(await api<ActionMessage>('/api/auth/' + endpoint, postJson(values)))
@@ -89,6 +93,10 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           <a href="#sign-up" aria-current={mode === 'register' ? 'page' : undefined} onClick={() => changeMode('register')}>Sign up</a>
         </div>}
         <h2>{title}</h2>
+        {canChooseSignIn && <div className="auth-switch sign-in-method" role="group" aria-label="Sign-in method">
+          <button type="button" aria-pressed={!phoneSignIn} disabled={busy} onClick={() => { setSignInMethod('email'); setError('') }}>Email</button>
+          <button type="button" aria-pressed={phoneSignIn} disabled={busy} onClick={() => { setSignInMethod('phone'); setError('') }}>Phone number</button>
+        </div>}
         {ownerSetup && <p>Use an email address you haven’t registered on TryFit BD.</p>}
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         {message && <div className="notice" role="status">
@@ -103,7 +111,9 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
             <label><input className="visually-hidden" type="radio" name="account_type" value="merchant" checked={accountType === 'merchant'} onChange={() => setAccountType('merchant')} /><span>Merchant<small>Manage a store</small></span></label>
           </fieldset>}
           {!actionPage && mode === 'register' && accountType === 'merchant' && <label>Business name<input name="business_name" autoComplete="organization" required minLength={2} maxLength={120} /></label>}
-          {(!actionPage || ownerSetup) && <label>Email address<input type="email" name="email" autoComplete="email" required maxLength={254} /></label>}
+          {phoneSignIn
+            ? <label key="phone">Phone number<input type="tel" name="phone_number" autoComplete="username" placeholder="01712345678" required maxLength={40} /><small>Use the Bangladesh mobile number linked in Account settings.</small></label>
+            : (!actionPage || ownerSetup) && <label key="email">Email address<input type="email" name="email" autoComplete={needsPassword && !createsPassword ? 'username' : 'email'} required maxLength={254} /></label>}
           {needsPassword && <div className="password-field">
             <label htmlFor="account-password">{reset ? 'New password' : 'Password'}</label>
             <div className="password-control">

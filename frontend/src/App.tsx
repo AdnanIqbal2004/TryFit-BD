@@ -3,6 +3,7 @@ import MerchantAuth from './MerchantAuth'
 import CustomerWorkspace from './CustomerWorkspace'
 import MerchantDashboard from './MerchantDashboard'
 import PlatformDashboard from './PlatformDashboard'
+import AccountSettings from './AccountSettings'
 import { api, postJson } from './merchantApi'
 import type { Session } from './merchantApi'
 import './App.css'
@@ -11,6 +12,7 @@ import './Account.css'
 import editorialPhoto from './assets/tryfit-editorial.webp'
 import TryOnForm from './TryOnForm'
 import { TryFitSample } from './TryFitMirror'
+import GarmentRack from './GarmentRack'
 import SiteSupport from './SiteSupport'
 
 const steps = [
@@ -28,11 +30,12 @@ function App() {
   const workspace = session?.workspaces.find(item => item.id === selectedWorkspace) ?? session?.workspaces[0]
   const workspaceId = workspace?.id
   const customer = workspace?.kind === 'customer'
+  const settingsPage = route === '#account-settings'
   const accountAction = ['#verify-email', '#reset-password', '#accept-invite', '#owner-setup'].includes(route.split('?')[0])
   const workspacePage = ['#merchant', '#customer', '#sign-in', '#sign-up'].includes(route)
   const platformPage = route === '#platform' || Boolean(session?.platform_owner && workspacePage)
-  const accountPage = workspacePage || accountAction || platformPage
-  const customerPage = customer && !accountAction && !platformPage && (accountPage || route === '#try-on')
+  const accountPage = workspacePage || accountAction || platformPage || settingsPage
+  const customerPage = customer && !accountAction && !platformPage && !settingsPage && (accountPage || route === '#try-on')
 
   async function logOut() {
     setLoggingOut(true)
@@ -86,6 +89,7 @@ function App() {
               </select>}
               {session.platform_owner && <a href="#platform" className="text-link platform-link">Owner dashboard</a>}
               {workspace && <a href={customer ? '#customer' : '#merchant'} className="button button-outline header-cta">{customer ? 'My fitting room' : 'Workspace'} <span aria-hidden="true">↗</span></a>}
+              {!session.platform_owner && <a href="#account-settings" className="text-link account-settings-link">Account settings</a>}
               <button className="logout-button" type="button" onClick={logOut} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>
             </> : <>
               <a href="#sign-in" className="text-link">Sign in</a>
@@ -100,6 +104,8 @@ function App() {
         <PlatformDashboard />
       ) : platformPage && session !== undefined ? (
         <MerchantAuth key="platform" session={session} onSession={setSession} route={route} />
+      ) : settingsPage && session ? (
+        session.platform_owner ? <PlatformDashboard /> : <AccountSettings key={session.user.id} />
       ) : customerPage && session && workspaceId ? (
         <CustomerWorkspace key={workspaceId} session={session} workspaceId={workspaceId} />
       ) : accountPage ? (
@@ -129,6 +135,7 @@ function App() {
                 <a href="#sign-in" className="button button-primary">Sign in to try it on ↗</a>
               </div>
               <TryFitSample />
+              <GarmentRack />
             </div>
           </section>
         )}
