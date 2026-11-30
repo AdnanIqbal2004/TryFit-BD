@@ -11,11 +11,17 @@ from app.services.storage import delete_expired_uploads, store_person_image
 from tests.conftest import make_image_bytes
 
 
-def test_health_endpoint(api_client):
+def test_health_endpoint(api_client, settings):
     response = api_client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert response.json()["model_available"] is False
+    assert response.json()["upload_limits"] == {
+        "max_bytes": settings.max_upload_bytes,
+        "min_width": settings.min_image_width,
+        "min_height": settings.min_image_height,
+        "max_pixels": settings.max_image_pixels,
+    }
 
 
 def test_upload_requires_explicit_consent(api_client):

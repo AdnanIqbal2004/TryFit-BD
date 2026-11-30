@@ -37,6 +37,7 @@ def create_engine(settings: Settings) -> CatVTONEngine | UnconfiguredTryOnEngine
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    app.state.settings = settings
     await asyncio.to_thread(ensure_private_root, settings)
     app.state.saas_store = SaaSStore(settings.resolved_database_path)
     engine = create_engine(settings)

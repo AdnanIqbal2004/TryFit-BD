@@ -59,6 +59,10 @@ Open http://127.0.0.1:8000 on that machine. Select a clear front-facing person p
 
 The backend includes merchant registration/sign-in, email verification and password recovery, workspace memberships, API-key management, store records, job history, and workspace usage endpoints. SQLite is created at `data/tryfit.db` by default. For development without SMTP, action links are returned to the UI; configure SMTP before sending real verification or invitation emails. Store records are not Shopify/WooCommerce OAuth integrations, and billing is not included.
 
+### Phone number sign-in
+
+Customers and merchants can sign in with email, open **Account settings**, and link a Bangladesh mobile number using their current password. On the next sign-in, select **Phone number** and enter the linked number and password. Email still handles verification and recovery. Phone numbers are sign-in aliases and the app does not send SMS codes.
+
 ### Platform owner dashboard
 
 Generate a private setup token with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Set it as `TRYFIT_PLATFORM_SETUP_TOKEN` in the server's private `.env` and restart the backend. Open `/#owner-setup?token=YOUR_TOKEN` on the app to create a dedicated platform owner account using an unregistered email address. The setup link works once per database. Remove the setting after setup and use `/#platform` for subsequent owner sign-ins.
@@ -77,4 +81,4 @@ From `backend`, run `py -3.11 -m venv .venv` if needed, then `.venv\Scripts\pyth
 - Frontend: `npm --prefix frontend run build` and `npm --prefix frontend run lint`.
 - GPU: run the Colab API check above, inspect both results and record failures.
 
-The current demo accepts uploaded garments. The proposal also calls for a sample catalogue. The model weights are published under [CC BY-NC-SA 4.0](https://huggingface.co/zhengchong/CatVTON). Keep private uploads, generated outputs, model weights and credentials out of Git.
+The fitting room accepts uploaded garments and includes a Bangladesh Garment Rack with AI-generated sample photos of a panjabi, kurti and casual shirt. File checks run in the browser before upload. The offline cardigan sample includes the original [CatVTON garment image](https://huggingface.co/spaces/zhengchong/CatVTON/blob/24a6952918a8c6168b89ae32ad61e7e447e3987b/resource/demo/example/condition/upper/21514384_52353349_1000.jpg) and an illustrative mask overlay. The model weights are published under [CC BY-NC-SA 4.0](https://huggingface.co/zhengchong/CatVTON). Keep private uploads, generated outputs, model weights and credentials out of Git.
