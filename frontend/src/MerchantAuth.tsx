@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, postJson, previewHash } from './merchantApi'
 import type { ActionMessage, Session } from './merchantApi'
+import accountEditorial from './assets/tryfit-jade-studio.webp'
 
 type Mode = 'login' | 'register' | 'forgot' | 'resend'
 type Props = { session: Session | null; onSession: (value: Session) => void; route: string }
@@ -86,6 +87,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           <h1>Find your <em>fit.</em></h1>
           <p>Try an outfit in your personal fitting room or manage try-on previews for your store.</p>
         </>}
+        <figure className="auth-visual"><img src={accountEditorial} alt="" width="960" height="640" /></figure>
       </div>
       <div className="merchant-card auth-card">
         {!actionPage && !ownerSignIn && <div className="auth-switch" aria-label="Account options">
