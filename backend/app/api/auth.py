@@ -22,6 +22,7 @@ class RegisterBody(BaseModel):
     business_name: str | None = Field(default=None, max_length=120)
     account_type: Literal["merchant", "customer"] = "merchant"
     email: str = Field(min_length=5, max_length=254)
+    phone_number: str | None = Field(default=None, max_length=40)
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=256)
 
 class Credentials(BaseModel):
@@ -107,6 +108,8 @@ def register(body: RegisterBody, request: Request):
         raise HTTPException(422, "Enter your full name.")
     if body.account_type == "merchant" and len(business_name) < 2:
         raise HTTPException(422, "Enter your business name.")
+    entered_phone = (body.phone_number or "").strip()
+    phone_number = _bangladesh_mobile(entered_phone) if entered_phone else None
     try:
         user, organization = store.create_account(
             full_name=name,
@@ -114,6 +117,7 @@ def register(body: RegisterBody, request: Request):
             email=email,
             password_hash=hash_password(body.password),
             kind=body.account_type,
+            phone_number=phone_number,
         )
         raw = new_token()
         store.create_email_token(token_hash=token_digest(raw), purpose="verify", user_id=user["id"], email=email, expires_at=_expiry(settings.verification_minutes))
@@ -127,7 +131,9 @@ def verify_email(body: TokenBody, request: Request):
     token = _store(request).consume_email_token(token_hash=token_digest(body.token), purpose="verify")
     if not token:
         raise HTTPException(400, "This verification link is invalid or expired. Request another one.")
-    _store(request).mark_email_verified(token["user_id"])
+    phone_conflict = _store(request).mark_email_verified(token["user_id"])
+    if phone_conflict:
+        return {"message": "Email verified. This phone number is already linked to another account. Sign in with email to update it."}
     return {"message": "Email verified. You can now sign in."}
 
 

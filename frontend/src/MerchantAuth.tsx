@@ -15,7 +15,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
   const [busy, setBusy] = useState(false)
   const [accountType, setAccountType] = useState<'customer' | 'merchant'>('customer')
   const [showPassword, setShowPassword] = useState(false)
-  const [signInMethod, setSignInMethod] = useState<'email' | 'phone'>('email')
+  const [signInMethod, setSignInMethod] = useState<'email' | 'phone'>(route === '#phone-sign-in' ? 'phone' : 'email')
   const [action, search = ''] = route.split('?')
   const token = new URLSearchParams(search).get('token')
   const verify = action === '#verify-email'
@@ -28,6 +28,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
   const needsPassword = ownerSetup || reset || (invite && !session) || (!actionPage && (mode === 'register' || mode === 'login'))
   const createsPassword = ownerSetup || reset || invite || mode === 'register'
   const canChooseSignIn = !actionPage && !ownerSignIn && mode === 'login'
+  const signingUp = !actionPage && mode === 'register'
   const phoneSignIn = canChooseSignIn && signInMethod === 'phone'
 
   function changeMode(next: Mode) {
@@ -112,8 +113,12 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           </fieldset>}
           {!actionPage && mode === 'register' && accountType === 'merchant' && <label>Business name<input name="business_name" autoComplete="organization" required minLength={2} maxLength={120} /></label>}
           {phoneSignIn
-            ? <label key="phone">Phone number<input type="tel" name="phone_number" autoComplete="username" placeholder="01712345678" required maxLength={40} /><small>Use the Bangladesh mobile number linked in Account settings.</small></label>
+            ? <label key="phone">Phone number<input type="tel" name="phone_number" autoComplete="username" placeholder="01712345678" required maxLength={40} /><small>Use the Bangladesh mobile number linked to your account.</small></label>
             : (!actionPage || ownerSetup) && <label key="email">Email address<input type="email" name="email" autoComplete={needsPassword && !createsPassword ? 'username' : 'email'} required maxLength={254} /></label>}
+          {signingUp && <label>Phone number (optional)
+            <input type="tel" name="phone_number" autoComplete="tel" placeholder="01712345678" maxLength={40} />
+            <small>Use this Bangladesh mobile number to sign in after you verify your email.</small>
+          </label>}
           {needsPassword && <div className="password-field">
             <label htmlFor="account-password">{reset ? 'New password' : 'Password'}</label>
             <div className="password-control">
@@ -124,6 +129,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           </div>}
           <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : title}</button>
         </form>
+        {signingUp && <div className="auth-help"><a className="text-link" href="#phone-sign-in">Already registered? Sign in with phone</a></div>}
         {mode === 'login' && !actionPage && <div className="auth-help">
           <button type="button" className="text-link" onClick={() => changeMode('forgot')}>Forgot password?</button>
           {!ownerSignIn && <button type="button" className="text-link" onClick={() => changeMode('resend')}>Resend verification</button>}
