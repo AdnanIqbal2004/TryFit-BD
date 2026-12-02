@@ -61,7 +61,7 @@ The backend includes merchant registration/sign-in, email verification and passw
 
 ### Phone number sign-in
 
-Customers and merchants can sign in with email, open **Account settings**, and link a Bangladesh mobile number using their current password. On the next sign-in, select **Phone number** and enter the linked number and password. Email still handles verification and recovery. Phone numbers are sign-in aliases and the app does not send SMS codes.
+Customers and merchants can add an optional Bangladesh mobile number during sign-up and use it to sign in after email verification. Existing users can link a mobile number in **Account settings** using their current password. On the sign-in page, select **Phone number** and enter the linked number and password. Email still handles verification and recovery. Phone numbers are sign-in aliases and the app does not send SMS codes.
 
 ### Platform owner dashboard
 

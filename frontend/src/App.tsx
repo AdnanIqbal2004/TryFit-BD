@@ -32,7 +32,7 @@ function App() {
   const customer = workspace?.kind === 'customer'
   const settingsPage = route === '#account-settings'
   const accountAction = ['#verify-email', '#reset-password', '#accept-invite', '#owner-setup'].includes(route.split('?')[0])
-  const workspacePage = ['#merchant', '#customer', '#sign-in', '#sign-up'].includes(route)
+  const workspacePage = ['#merchant', '#customer', '#sign-in', '#phone-sign-in', '#sign-up'].includes(route)
   const platformPage = route === '#platform' || Boolean(session?.platform_owner && workspacePage)
   const accountPage = workspacePage || accountAction || platformPage || settingsPage
   const customerPage = customer && !accountAction && !platformPage && !settingsPage && (accountPage || route === '#try-on')
@@ -112,7 +112,7 @@ function App() {
         session === undefined ? <main className="site-width account-loading" role="status">Loading your account…</main>
           : session && workspaceId && !accountAction
             ? <MerchantDashboard key={workspaceId} session={session} workspaceId={workspaceId} />
-            : <MerchantAuth key={route === '#sign-up' ? 'register' : 'account'} session={session} onSession={setSession} route={route} />
+            : <MerchantAuth key={route === '#sign-up' || route === '#phone-sign-in' ? route : 'account'} session={session} onSession={setSession} route={route} />
       ) : <main>
         <section className="hero site-width" aria-labelledby="hero-title">
           <div className="hero-content">

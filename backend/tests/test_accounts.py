@@ -1,6 +1,7 @@
 """Account roles and compatibility of existing merchant workspaces."""
 
 import sqlite3
+from urllib.parse import parse_qs, urlsplit
 
 from app.services.saas_store import SaaSStore
 from tests.conftest import sign_in_account
@@ -82,6 +83,40 @@ def test_linked_phone_sign_in_and_removal(api_client):
     api_client.post(f"{auth}/logout")
     assert api_client.post(phone_login, json={"phone_number": "01712345678", "password": password}).status_code == 401
     assert api_client.post(f"{auth}/login", json={"email": "customer@example.test", "password": password}).status_code == 200
+
+
+def test_signup_phone_becomes_available_after_email_verification(api_client):
+    auth = "/api/auth"
+    password = "test-password-2026"
+    phone = {"phone_number": "01812345678", "password": password}
+    customer = {**phone, "email": "phone-customer@example.test", "full_name": "Phone customer", "account_type": "customer"}
+    merchant = {**phone, "email": "phone-merchant@example.test", "full_name": "Phone merchant",
+                "account_type": "merchant", "business_name": "Demo store", "phone_number": "+880 1812 345678"}
+
+    def verify_registration(registration):
+        fragment = urlsplit(registration.json()["preview_url"]).fragment
+        token = parse_qs(fragment.partition("?")[2])["token"][0]
+        return api_client.post(f"{auth}/verify-email", json={"token": token})
+
+    assert api_client.post(f"{auth}/register", json={**customer, "phone_number": "123"}).status_code == 422
+    customer_signup = api_client.post(f"{auth}/register", json=customer)
+    merchant_signup = api_client.post(f"{auth}/register", json=merchant)
+    assert customer_signup.status_code == merchant_signup.status_code == 201
+    assert api_client.post(f"{auth}/phone-login", json=phone).status_code == 401
+    assert verify_registration(customer_signup).status_code == 200
+
+    customer_login = api_client.post(f"{auth}/phone-login", json=phone)
+    assert customer_login.status_code == 200
+    assert customer_login.json()["user"]["email"] == customer["email"]
+    assert api_client.get(f"{auth}/phone").json() == {"phone_number": "+8801812345678"}
+    api_client.post(f"{auth}/logout")
+
+    verified_merchant = verify_registration(merchant_signup)
+    assert verified_merchant.status_code == 200
+    assert "already linked" in verified_merchant.json()["message"]
+    merchant_login = api_client.post(f"{auth}/login", json={"email": merchant["email"], "password": password})
+    assert merchant_login.status_code == 200
+    assert api_client.get(f"{auth}/phone").json() == {"phone_number": None}
 
 
 def test_platform_overview_requires_configured_owner_session(api_client, settings):
