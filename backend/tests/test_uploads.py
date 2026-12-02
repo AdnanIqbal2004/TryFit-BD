@@ -5,6 +5,7 @@ from __future__ import annotations
 from io import BytesIO
 import uuid
 
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.services.storage import delete_expired_uploads, store_person_image
@@ -15,6 +16,7 @@ def test_health_endpoint(api_client, settings):
     response = api_client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert response.json()["model_configured"] is False
     assert response.json()["model_available"] is False
     assert response.json()["upload_limits"] == {
         "max_bytes": settings.max_upload_bytes,
@@ -22,6 +24,18 @@ def test_health_endpoint(api_client, settings):
         "min_height": settings.min_image_height,
         "max_pixels": settings.max_image_pixels,
     }
+
+
+def test_health_distinguishes_configured_model_from_loaded_model(settings, monkeypatch, tmp_path):
+    import app.main as main_module
+
+    settings.catvton_source = tmp_path / "catvton"
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+
+    with TestClient(main_module.app) as client:
+        health = client.get("/api/health").json()
+    assert health["model_configured"] is True
+    assert health["model_available"] is False
 
 
 def test_upload_requires_explicit_consent(api_client):

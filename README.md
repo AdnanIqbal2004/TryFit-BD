@@ -12,29 +12,10 @@ A two-person capstone prototype for AI-generated upper-body virtual try-on. The 
 
 ### Run the real API check in Colab
 
-1. In a fresh T4 runtime, run the GPU check, CatVTON source checkout, Python package installation, and Detectron2 installation cells from `tryfit_catvton_Test.ipynb`. Skip the notebook's model-loading and inference cells for this check because the API will load its own model.
-2. Upload the provided TryFit BD source ZIP in the Colab Files sidebar. In a new code cell, unpack it and install the backend:
-
-   ```python
-   !unzip -oq /content/TryFit-BD-demo.zip -d /content/tryfit-demo
-   %pip install av
-   %pip install -e "/content/tryfit-demo/backend[dev]"
-   ```
-
-3. Run the real API through a test client inside Colab. This exercises upload, automatic masking, GPU inference, polling, PNG retrieval, and deletion:
-
-   ```python
-   !python /content/tryfit-demo/backend/demo_check.py /content/catvton-source /content/tryfit-results --two-samples
-   ```
-
-4. If the command reports `API generation passed`, display the result and check the face, garment details, hands, and areas outside the mask. First-job time can include model loading.
-
-   ```python
-   from IPython.display import Image, display
-
-   display(Image(filename="/content/tryfit-results/tryfit_api_preview.png"))
-   display(Image(filename="/content/tryfit-results/tryfit_api_preview_2.png"))
-   ```
+1. Open `tryfit_catvton_Test.ipynb` in Colab, select a T4 GPU, and run cells 1–20. The default sample runs without a source ZIP.
+2. From the repository root, run `git archive --format=zip -o TryFit-BD-demo.zip HEAD`. Upload that source ZIP to `/content` using the Colab Files sidebar.
+3. In cell 21, select `RUN_API_DEMO`, then run cells 21–23. The script signs in with a temporary demo account and checks upload, automatic masking, inference, polling, PNG retrieval, and deletion. The first job includes model loading.
+4. Check for `API generation passed` in cell 22 and view the result in cell 23. Run cell 24 with `DOWNLOAD_RESULT` checked to download the PNG.
 
 For the presentation, keep a permitted sample and its verified output saved locally as backup. If a GPU is unavailable, show the web workflow on Windows and demonstrate the actual AI result separately in Colab or using that saved output.
 
@@ -79,6 +60,6 @@ From `backend`, run `py -3.11 -m venv .venv` if needed, then `.venv\Scripts\pyth
 
 - Backend: `python -m pytest` from `backend` with the development dependencies installed.
 - Frontend: `npm --prefix frontend run build` and `npm --prefix frontend run lint`.
-- GPU: run the Colab API check above, inspect both results and record failures.
+- GPU: run the Colab API check above and inspect the preview.
 
 The fitting room accepts uploaded garments and includes a Bangladesh Garment Rack with AI-generated sample photos of a panjabi, kurti and casual shirt. File checks run in the browser before upload. The offline cardigan sample includes the original [CatVTON garment image](https://huggingface.co/spaces/zhengchong/CatVTON/blob/24a6952918a8c6168b89ae32ad61e7e447e3987b/resource/demo/example/condition/upper/21514384_52353349_1000.jpg) and an illustrative mask overlay. The model weights are published under [CC BY-NC-SA 4.0](https://huggingface.co/zhengchong/CatVTON). Keep private uploads, generated outputs, model weights and credentials out of Git.

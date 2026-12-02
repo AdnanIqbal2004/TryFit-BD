@@ -84,9 +84,22 @@ def main() -> None:
     os.environ["TRYFIT_CATVTON_SOURCE"] = str(source)
     with TemporaryDirectory(prefix="tryfit-demo-") as storage:
         os.environ["TRYFIT_STORAGE_DIR"] = storage
+        os.environ["TRYFIT_DATABASE_URL"] = f"sqlite:///{(Path(storage) / 'demo.db').as_posix()}"
+        from app.core.security import hash_password, new_token
         from app.main import app
 
-        with TestClient(app) as client:
+        with TestClient(app, base_url="https://testserver") as client:
+            store = app.state.saas_store
+            credentials = {"email": "colab-demo@example.test", "password": new_token()}
+            user, _ = store.create_account(
+                full_name="TryFit Colab Demo",
+                business_name="Personal fitting room",
+                email=credentials["email"],
+                password_hash=hash_password(credentials["password"]),
+                kind="customer",
+            )
+            store.mark_email_verified(user["id"])
+            client.post("/api/auth/login", json=credentials).raise_for_status()
             run_case(client, source, "men", 0, args.output_dir / "tryfit_api_preview.png")
             if args.two_samples:
                 run_case(client, source, "women", 1, args.output_dir / "tryfit_api_preview_2.png")

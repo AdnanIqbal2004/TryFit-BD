@@ -80,19 +80,19 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
   const [error, setError] = useState('')
   const [resultImage, setResultImage] = useState<{ jobId: string; url: string; originalUrl?: string } | null>(null)
   const [submittedPerson, setSubmittedPerson] = useState<{ jobId: string; file: File } | null>(null)
-  const [modelAvailable, setModelAvailable] = useState<boolean | null>(null)
+  const [modelConfigured, setModelConfigured] = useState<boolean | null>(null)
   const jobId = job?.job_id
   const activeJob = job?.status === 'waiting' || job?.status === 'processing'
   const waiting = busy || (activeJob && !error)
   const canSubmit = Boolean(personReadiness?.format && garmentReadiness?.format && !personIssue && !garmentIssue
-    && consent && !waiting && !loadingGarment && modelAvailable !== false)
+    && consent && !waiting && !loadingGarment && modelConfigured !== false)
 
   useEffect(() => {
     const request = new AbortController()
-    api<{ model_available: boolean; upload_limits?: UploadLimits }>('/api/health', { signal: request.signal })
+    api<{ model_configured?: boolean; model_available: boolean; upload_limits?: UploadLimits }>('/api/health', { signal: request.signal })
       .then(health => {
         if (request.signal.aborted) return
-        setModelAvailable(health.model_available)
+        setModelConfigured(health.model_configured ?? health.model_available)
         if (health.upload_limits) setLimits(health.upload_limits)
       })
       .catch(() => {})
@@ -253,7 +253,7 @@ export default function TryOnForm({ workspaceId, onJobChange }: { workspaceId: s
           <h2 id="try-on-title">The fitting room</h2>
           <p>Upload your photo, then pick a garment from the rack or add your own.</p>
         </div>
-        {modelAvailable === false && <p className="runtime-note" role="status">Live previews are currently unavailable on this server. Open the sample below to see the TryFit Mirror.</p>}
+        {modelConfigured === false && <p className="runtime-note" role="status">Live try-on is unavailable because CatVTON is not configured on this server. Open the sample below to see the TryFit Mirror.</p>}
         <TryFitSample />
         <GarmentRack onSelect={selectCatalogGarment} selected={catalogSelection} loading={loadingGarment} disabled={waiting} />
         {catalogError && <p className="photo-readiness photo-readiness-error" role="alert">{catalogError}</p>}
