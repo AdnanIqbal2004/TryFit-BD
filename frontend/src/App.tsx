@@ -9,7 +9,7 @@ import type { Session } from './merchantApi'
 import './App.css'
 import './Merchant.css'
 import './Account.css'
-import editorialPhoto from './assets/tryfit-editorial.webp'
+import coupleEditorial from './assets/tryfit-emerald-couple.webp'
 import TryOnForm from './TryOnForm'
 import { TryFitSample } from './TryFitMirror'
 import GarmentRack from './GarmentRack'
@@ -123,7 +123,7 @@ function App() {
             <a href="#how-it-works" className="text-link">How it works <span aria-hidden="true">↓</span></a>
           </div>
           <figure className="hero-visual">
-            <img src={editorialPhoto} alt="Fashion editorial featuring a burgundy jacket" fetchPriority="high" />
+            <img src={coupleEditorial} alt="A couple wearing a jade kurti and a charcoal panjabi" width="1440" height="1080" fetchPriority="high" />
           </figure>
         </section>
 
