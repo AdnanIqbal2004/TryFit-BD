@@ -41,7 +41,7 @@
   height: 100%;
   max-height: none;
   object-fit: cover;
-  clip-path: inset(0 calc(100% - var(--mirror-position)) 0 0);
+  clip-path: inset(0 0 0 var(--mirror-position));
 }
 .mirror-divider { position: absolute; top: 0; bottom: 0; left: var(--mirror-position); width: 2px; transform: translateX(-50%); background: var(--accent-hover); box-shadow: 0 0 6px var(--control); pointer-events: none; }
 .mirror-controls { padding: 9px 1px 3px; }
