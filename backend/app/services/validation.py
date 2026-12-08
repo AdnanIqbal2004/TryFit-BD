@@ -65,7 +65,13 @@ async def read_validated_image(upload: UploadFile, settings: Settings) -> tuple[
                 probe.verify()
 
             with Image.open(BytesIO(raw)) as source:
-                clean = ImageOps.exif_transpose(source).convert("RGB")
+                oriented = ImageOps.exif_transpose(source)
+                if oriented.has_transparency_data:
+                    rgba = oriented.convert("RGBA")
+                    clean = Image.new("RGB", rgba.size, "white")
+                    clean.paste(rgba, mask=rgba.getchannel("A"))
+                else:
+                    clean = oriented.convert("RGB")
                 # Pillow can carry EXIF and color profiles into a new PNG.
                 clean.info.clear()
                 output = BytesIO()

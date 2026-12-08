@@ -103,6 +103,22 @@ def test_upload_rejects_corrupt_image(api_client):
     assert response.status_code == 415
 
 
+def test_transparent_png_uses_white_background(api_client, settings):
+    image = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    image.putpixel((100, 100), (10, 40, 70, 255))
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    response = api_client.post(
+        "/api/uploads",
+        data={"consent": "true"},
+        files={"person_image": ("cutout.png", buffer.getvalue(), "image/png")},
+    )
+    assert response.status_code == 201
+    with Image.open(settings.resolved_storage_dir / response.json()["upload_id"] / "person.png") as stored:
+        assert stored.getpixel((0, 0)) == (255, 255, 255)
+        assert stored.getpixel((100, 100)) == (10, 40, 70)
+
+
 def test_upload_rejects_file_over_configured_size(api_client, settings):
     settings.max_upload_bytes = 1024
     response = api_client.post(
