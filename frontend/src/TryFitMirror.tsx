@@ -14,7 +14,7 @@ export function TryFitMirror({ original, result }: { original: string; result: s
       <div className="mirror-frame" style={{ '--mirror-position': `${position}%` } as CSSProperties}>
         <img className="mirror-result" src={result} alt="AI try-on result" loading="lazy" />
         <img className="mirror-original" src={original} alt="Original person photo" loading="lazy" />
-        <span className="mirror-divider" aria-hidden="true" />
+        {position > 0 && position < 100 && <span className="mirror-divider" aria-hidden="true" />}
       </div>
       <div className="mirror-controls">
         <label className="visually-hidden" htmlFor={sliderId}>Compare original photo and AI try-on</label>
@@ -25,7 +25,7 @@ export function TryFitMirror({ original, result }: { original: string; result: s
           min={0}
           max={100}
           value={position}
-          aria-valuetext={`${position}% original photo visible`}
+          aria-valuetext={`${position}% AI try-on, ${100 - position}% original photo`}
           onChange={event => setPosition(Number(event.target.value))}
         />
       </div>
