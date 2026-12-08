@@ -19,16 +19,17 @@
   --danger: #ffc6bb;
   --danger-bg: #382522;
   --danger-border: #8e5b52;
-  --display: Bahnschrift, "Arial Narrow", "Segoe UI", sans-serif;
+  --display: "Bricolage Grotesque Variable", Bahnschrift, "Segoe UI", sans-serif;
+  --body: "DM Sans Variable", system-ui, "Segoe UI", sans-serif;
 }
 
 html { scroll-behavior: smooth; background: var(--paper); }
-body { margin: 0; min-width: 280px; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+body { margin: 0; min-width: 280px; background: var(--paper); color: var(--ink); font-family: var(--body); line-height: 1.5; }
 h1, h2, h3, p, figure, ol { margin: 0; }
 ol { padding: 0; }
 img { display: block; max-width: 100%; }
 a { color: inherit; }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
