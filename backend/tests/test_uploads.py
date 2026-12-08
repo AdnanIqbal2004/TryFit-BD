@@ -75,6 +75,25 @@ def test_upload_rejects_unsupported_content(api_client):
     assert "JPG or PNG" in response.json()["detail"]
 
 
+def test_png_storage_applies_orientation_and_removes_exif(api_client, settings):
+    original = Image.new("RGB", (384, 512), "green")
+    metadata = Image.Exif()
+    metadata[274] = 6
+    metadata[315] = "Private camera owner"
+    buffer = BytesIO()
+    original.save(buffer, format="PNG", exif=metadata)
+    response = api_client.post(
+        "/api/uploads",
+        data={"consent": "true"},
+        files={"person_image": ("portrait.png", buffer.getvalue(), "image/png")},
+    )
+    assert response.status_code == 201
+    path = settings.resolved_storage_dir / response.json()["upload_id"] / "person.png"
+    with Image.open(path) as stored:
+        assert stored.size == (512, 384)
+        assert not stored.getexif()
+
+
 def test_upload_rejects_corrupt_image(api_client):
     response = api_client.post(
         "/api/uploads",
