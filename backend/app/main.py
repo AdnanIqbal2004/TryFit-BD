@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager, suppress
+import logging
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -40,6 +41,9 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     await asyncio.to_thread(ensure_private_root, settings)
     app.state.saas_store = SaaSStore(settings.resolved_database_path)
+    interrupted_jobs = app.state.saas_store.fail_interrupted_jobs()
+    if interrupted_jobs:
+        logging.getLogger(__name__).warning("Marked %d interrupted try-on job(s) as failed after startup", interrupted_jobs)
     engine = create_engine(settings)
     app.state.tryon_engine = engine
     job_manager = JobManager(settings, engine, app.state.saas_store)
