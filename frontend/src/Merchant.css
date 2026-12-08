@@ -14,6 +14,31 @@
 .merchant-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: clamp(18px, 3vw, 32px); min-width: 0; }
 .auth-card { border-top: 2px solid var(--accent); box-shadow: 0 18px 65px #0006; }
 .auth-card h2, .dashboard-panel h2 { font-size: clamp(29px, 3vw, 44px); margin-block: 13px; }
+.auth-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 22px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--control);
+}
+.auth-mode-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border-radius: inherit;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.auth-mode-switch a:hover { color: var(--ink); background: var(--raised); }
+.auth-mode-switch a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
 .auth-switch, .workspace-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
 .auth-switch button, .workspace-nav button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--accent); font-weight: 650; }
 .auth-switch button[aria-pressed="true"], .workspace-nav button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

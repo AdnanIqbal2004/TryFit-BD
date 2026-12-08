@@ -13,9 +13,6 @@
 .header-inner .header-actions { gap: 13px; }
 .header-inner .nav-links { gap: clamp(14px, 2.3vw, 34px); }
 .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
-.auth-switch a { display: inline-flex; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--accent); font-weight: 650; text-decoration: none; }
-.auth-switch a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.auth-switch a:hover { text-decoration: underline; }
 
 @media (max-width: 760px) {
   .site-header .header-inner { flex-wrap: wrap; gap: 10px 14px; padding-block: 11px; }

@@ -91,10 +91,10 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
         <figure className="auth-visual"><img src={accountEditorial} alt="" width="960" height="640" /></figure>
       </div>
       <div className="merchant-card auth-card">
-        {!actionPage && !ownerSignIn && <div className="auth-switch" aria-label="Account options">
+        {!actionPage && !ownerSignIn && <nav className="auth-mode-switch" aria-label="Account options">
           <a href="#sign-in" aria-current={mode === 'login' ? 'page' : undefined} onClick={() => changeMode('login')}>Sign in</a>
           <a href="#sign-up" aria-current={mode === 'register' ? 'page' : undefined} onClick={() => changeMode('register')}>Sign up</a>
-        </div>}
+        </nav>}
         <h2>{title}</h2>
         {canChooseSignIn && <div className="auth-switch sign-in-method" role="group" aria-label="Sign-in method">
           <button type="button" aria-pressed={!phoneSignIn} disabled={busy} onClick={() => { setSignInMethod('email'); setError('') }}>Email</button>
