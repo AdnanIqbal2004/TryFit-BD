@@ -459,6 +459,16 @@ class SaaSStore:
                 (job_id, organization_id, category, status, utc_now(), expires_at),
             )
 
+    def fail_interrupted_jobs(self) -> int:
+        """Mark queued or running jobs from a previous process as failed."""
+        with self._connection() as db:
+            cursor = db.execute(
+                "UPDATE tryon_jobs SET status='failed', "
+                "error_message='The server restarted before this try-on finished.' "
+                "WHERE status IN ('waiting','processing') AND deleted_at IS NULL"
+            )
+            return cursor.rowcount
+
     def update_job(self, *, job_id: str, status: str, error_message: str | None = None, processing_seconds: float | None = None, record_usage: bool = False) -> None:
         with self._connection() as db:
             db.execute(
