@@ -13,7 +13,7 @@ A two-person capstone prototype for AI-generated upper-body virtual try-on. The 
 ### Run the real API check in Colab
 
 1. Open `tryfit_catvton_Test.ipynb` in Colab, select a T4 GPU, and run cells 1–20. The default sample runs without a source ZIP.
-2. From the repository root, run `git archive --format=zip -o TryFit-BD-demo.zip HEAD`. Upload that source ZIP to `/content` using the Colab Files sidebar.
+2. From the repository root on the same revision as the notebook, run `git archive --format=zip -o TryFit-BD-demo-backend.zip HEAD backend`. Upload the ZIP directly to `/content` using the Colab Files sidebar. Cell 21 extracts the backend and installs it. If multiple demo ZIPs are present, check the printed backend folder to confirm which archive was selected.
 3. In cell 21, select `RUN_API_DEMO`, then run cells 21–23. The script signs in with a temporary demo account and checks upload, automatic masking, inference, polling, PNG retrieval, and deletion. The first job includes model loading.
 4. Check for `API generation passed` in cell 22 and view the result in cell 23. Run cell 24 with `DOWNLOAD_RESULT` checked to download the PNG.
 
