@@ -31,7 +31,10 @@ Use AMD's versioned compatibility and install instructions rather than installin
 
    `TRYFIT_DEVICE=auto` also detects ROCm; `rocm` makes the expected runtime explicit. This backend enables CatVTON when `TRYFIT_CATVTON_SOURCE` is set. It passes `cuda` to CatVTON because that is how ROCm PyTorch represents its accelerator.
 
-5. Start the API on the AMD PC and open `/api/health`. It should show `model_available: true` and a device label containing `ROCm` and the GPU name. If it says unavailable, inspect the backend startup log for the specific dependency/import error. Verify a consent-gated test job before using the setup elsewhere.
+5. Start the API and open `/api/health`. With a source path set, expect `model_configured: true`. The backend loads CatVTON on the first try-on request, so `model_available: false` is expected before that request.
+6. Sign in, select a person photo and an upper-body garment, give consent, and create a preview. Confirm the result opens. After the model loads, health reports `model_available: true` and identifies the GPU. If the job fails, check its error and the backend worker log. For a DensePose import error naming `av`, install `av` in the Python environment running the worker and retry.
+
+The worker downloads model weights from Hugging Face and runs the mask and image generation on its configured GPU. The person and garment photos are read from the backend's temporary storage. This generation path requires no Gemini API key.
 
 The known model run was on a Tesla T4 using 768×1024 input, 50 steps, and guidance 2.5. It took about 110 seconds and the result was judged unsatisfactory. AMD performance and quality are unknown. Jobs remain serialized. Keep `TRYFIT_MODEL_NAME=unselected` on computers without the validated GPU stack.
 

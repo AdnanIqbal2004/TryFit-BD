@@ -66,6 +66,8 @@ async def read_validated_image(upload: UploadFile, settings: Settings) -> tuple[
 
             with Image.open(BytesIO(raw)) as source:
                 clean = ImageOps.exif_transpose(source).convert("RGB")
+                # Pillow can carry EXIF and color profiles into a new PNG.
+                clean.info.clear()
                 output = BytesIO()
                 if image_format == "JPEG":
                     clean.save(output, format="JPEG", quality=95, optimize=True)

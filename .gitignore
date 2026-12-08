@@ -221,3 +221,7 @@ __marimo__/
 
 # TryFit BD private runtime data
 /data/private/
+/data/tryfit.db
+/data/tryfit.db-journal
+/data/tryfit.db-shm
+/data/tryfit.db-wal

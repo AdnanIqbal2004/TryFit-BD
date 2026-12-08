@@ -138,22 +138,29 @@ class SaaSStore:
                 db.execute("ALTER TABLE users ADD COLUMN is_platform_owner INTEGER NOT NULL DEFAULT 0 CHECK(is_platform_owner IN (0, 1))")
             if "phone_number" not in user_columns:
                 db.execute("ALTER TABLE users ADD COLUMN phone_number TEXT")
-            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone_number)")
+            db.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_verified_users_phone ON users(phone_number) "
+                "WHERE email_verified_at IS NOT NULL"
+            )
+            db.execute("DROP INDEX IF EXISTS idx_users_phone")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_single_platform_owner ON users(is_platform_owner) WHERE is_platform_owner = 1")
 
     @staticmethod
     def _dict(row: sqlite3.Row | None) -> dict | None:
         return dict(row) if row is not None else None
 
-    def create_account(self, *, full_name: str, business_name: str, email: str, password_hash: str, kind: str = "merchant") -> tuple[dict, dict]:
+    def create_account(
+        self, *, full_name: str, business_name: str, email: str, password_hash: str,
+        kind: str = "merchant", phone_number: str | None = None,
+    ) -> tuple[dict, dict]:
         user_id, organization_id = str(uuid.uuid4()), str(uuid.uuid4())
         now = utc_now()
         base_slug = "".join(c.lower() if c.isalnum() else "-" for c in business_name).strip("-")[:48] or "workspace"
         slug = f"{base_slug}-{uuid.uuid4().hex[:6]}"
         with self._connection() as db:
             db.execute(
-                "INSERT INTO users(id,full_name,email,password_hash,created_at) VALUES(?,?,?,?,?)",
-                (user_id, full_name.strip(), email.lower().strip(), password_hash, now),
+                "INSERT INTO users(id,full_name,email,password_hash,created_at,phone_number) VALUES(?,?,?,?,?,?)",
+                (user_id, full_name.strip(), email.lower().strip(), password_hash, now, phone_number),
             )
             db.execute(
                 "INSERT INTO organizations(id,name,slug,created_at,kind) VALUES(?,?,?,?,?)",
@@ -177,7 +184,7 @@ class SaaSStore:
         with self._connection() as db:
             return self._dict(db.execute(
                 "SELECT id,full_name,email,password_hash,email_verified_at,disabled_at,is_platform_owner "
-                "FROM users WHERE phone_number=?",
+                "FROM users WHERE phone_number=? AND email_verified_at IS NOT NULL",
                 (phone_number,),
             ).fetchone())
 
@@ -245,9 +252,19 @@ class SaaSStore:
             db.execute("UPDATE email_tokens SET consumed_at=? WHERE token_hash=?", (now, token_hash))
             return dict(row)
 
-    def mark_email_verified(self, user_id: str) -> None:
+    def mark_email_verified(self, user_id: str) -> bool:
+        """Verify the email and report whether the requested phone was already taken."""
         with self._connection() as db:
-            db.execute("UPDATE users SET email_verified_at=COALESCE(email_verified_at, ?) WHERE id=?", (utc_now(), user_id))
+            now = utc_now()
+            try:
+                db.execute("UPDATE users SET email_verified_at=? WHERE id=? AND email_verified_at IS NULL", (now, user_id))
+            except sqlite3.IntegrityError:
+                db.execute(
+                    "UPDATE users SET email_verified_at=?,phone_number=NULL WHERE id=? AND email_verified_at IS NULL",
+                    (now, user_id),
+                )
+                return True
+        return False
 
     def update_password(self, user_id: str, password_hash: str) -> None:
         with self._connection() as db:

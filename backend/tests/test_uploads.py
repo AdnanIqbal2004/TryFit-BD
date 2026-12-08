@@ -5,6 +5,7 @@ from __future__ import annotations
 from io import BytesIO
 import uuid
 
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.services.storage import delete_expired_uploads, store_person_image
@@ -15,6 +16,7 @@ def test_health_endpoint(api_client, settings):
     response = api_client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert response.json()["model_configured"] is False
     assert response.json()["model_available"] is False
     assert response.json()["upload_limits"] == {
         "max_bytes": settings.max_upload_bytes,
@@ -22,6 +24,18 @@ def test_health_endpoint(api_client, settings):
         "min_height": settings.min_image_height,
         "max_pixels": settings.max_image_pixels,
     }
+
+
+def test_health_distinguishes_configured_model_from_loaded_model(settings, monkeypatch, tmp_path):
+    import app.main as main_module
+
+    settings.catvton_source = tmp_path / "catvton"
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+
+    with TestClient(main_module.app) as client:
+        health = client.get("/api/health").json()
+    assert health["model_configured"] is True
+    assert health["model_available"] is False
 
 
 def test_upload_requires_explicit_consent(api_client):
@@ -59,6 +73,25 @@ def test_upload_rejects_unsupported_content(api_client):
     )
     assert response.status_code == 415
     assert "JPG or PNG" in response.json()["detail"]
+
+
+def test_png_storage_applies_orientation_and_removes_exif(api_client, settings):
+    original = Image.new("RGB", (384, 512), "green")
+    metadata = Image.Exif()
+    metadata[274] = 6
+    metadata[315] = "Private camera owner"
+    buffer = BytesIO()
+    original.save(buffer, format="PNG", exif=metadata)
+    response = api_client.post(
+        "/api/uploads",
+        data={"consent": "true"},
+        files={"person_image": ("portrait.png", buffer.getvalue(), "image/png")},
+    )
+    assert response.status_code == 201
+    path = settings.resolved_storage_dir / response.json()["upload_id"] / "person.png"
+    with Image.open(path) as stored:
+        assert stored.size == (512, 384)
+        assert not stored.getexif()
 
 
 def test_upload_rejects_corrupt_image(api_client):
