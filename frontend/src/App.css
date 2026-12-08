@@ -17,6 +17,36 @@
 .nav-links a { text-decoration: none; }
 .nav-links a:hover, .text-link:hover { text-decoration: underline; }
 
+.header-auth {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: var(--control);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.header-auth a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding-inline: 14px;
+  border-radius: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.header-auth-entry:hover { background: var(--raised); color: var(--accent-hover); }
+.header-auth-join {
+  background: linear-gradient(135deg, var(--accent-hover), var(--accent));
+  color: var(--accent-ink);
+}
+.header-auth-join:hover { background: var(--accent-hover); }
+.header-auth-join span { font-size: 1.1em; line-height: 1; }
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -145,6 +175,10 @@ h2 { font-size: clamp(42px, 5vw, 67px); line-height: 1.04; letter-spacing: -.04e
 }
 
 @media (max-width: 380px) {
+  .header-inner { column-gap: 8px; }
+  .header-inner .brand { font-size: 25px; }
+  .header-auth a { padding-inline: 8px; font-size: 13px; }
+  .header-auth-join span { display: none; }
   .hero-content > .text-link { display: flex; margin: 14px 0 0; }
 }
 
