@@ -4,6 +4,8 @@ A two-person capstone prototype for AI-generated upper-body virtual try-on. The 
 
 ## Faculty demo
 
+**Single localhost URL on Windows.** Install the backend into `backend/.venv` using the Windows development steps below. From the repository root, run `npm --prefix frontend ci`, then `npm --prefix frontend run build` and `./scripts/start-local-demo.ps1`. Open http://127.0.0.1:8014. FastAPI serves the built frontend, and local verification links use the same address. Use `-Port` if 8014 is occupied.
+
 **Previously demonstrated in Colab:** CatVTON generated a 576 × 768 upper-body preview on a Tesla T4 using an automatic mask. The denoising progress bar showed about 16 seconds for one sample. Use the notebook to show the input photos, automatic mask, and final preview. The output is an AI-generated approximation.
 
 **Offline demo:** Open **The fitting room → Try a sample** to compare the CatVTON demo's Simon portrait with the TryFit BD Colab cardigan result. The bundled WebP files use a resized [original CatVTON demo photo](https://huggingface.co/spaces/zhengchong/CatVTON/blob/24a6952918a8c6168b89ae32ad61e7e447e3987b/resource/demo/example/person/men/Simon_1.png) and the result cropped from the Colab capture. The sample assets are provided under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for the academic demo.
@@ -12,9 +14,9 @@ A two-person capstone prototype for AI-generated upper-body virtual try-on. The 
 
 ### Run the real API check in Colab
 
-1. Open `tryfit_catvton_Test.ipynb` in Colab, select a T4 GPU, and run cells 1–20. The default sample runs without a source ZIP.
+1. Open `tryfit_catvton_Test.ipynb` in Colab and select a T4 GPU. For the FastAPI check, run cells 1–5 and 11–15 to prepare CatVTON and its dependencies. To see the notebook-only walkthrough, run cells 1–20 in order.
 2. From the repository root on the same revision as the notebook, run `git archive --format=zip -o TryFit-BD-demo-backend.zip HEAD backend`. Upload the ZIP directly to `/content` using the Colab Files sidebar. Cell 21 extracts the backend and installs it. If multiple demo ZIPs are present, check the printed backend folder to confirm which archive was selected.
-3. In cell 21, select `RUN_API_DEMO`, then run cells 21–23. The script signs in with a temporary demo account and checks upload, automatic masking, inference, polling, PNG retrieval, and deletion. The first job includes model loading.
+3. In cell 19, leave the bundled sample selected or turn on `USE_OWN_IMAGES` and enter paths for your uploaded person and garment photos. Run cell 19. In cell 21, select `RUN_API_DEMO`, then run cells 21–23. The script signs in with a temporary demo account and checks upload, automatic masking, inference, polling, PNG retrieval, and deletion. The first job includes model loading.
 4. Check for `API generation passed` in cell 22 and view the result in cell 23. Run cell 24 with `DOWNLOAD_RESULT` checked to download the PNG.
 
 For the presentation, keep a permitted sample and its verified output saved locally as backup. If a GPU is unavailable, show the web workflow on Windows and demonstrate the actual AI result separately in Colab or using that saved output.

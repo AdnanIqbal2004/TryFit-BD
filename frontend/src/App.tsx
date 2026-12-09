@@ -91,10 +91,10 @@ function App() {
               {workspace && <a href={customer ? '#customer' : '#merchant'} className="button button-outline header-cta">{customer ? 'My fitting room' : 'Workspace'} <span aria-hidden="true">↗</span></a>}
               {!session.platform_owner && <a href="#account-settings" className="text-link account-settings-link">Account settings</a>}
               <button className="logout-button" type="button" onClick={logOut} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>
-            </> : <>
-              <a href="#sign-in" className="text-link">Sign in</a>
-              <a href="#sign-up" className="button button-primary header-cta">Sign up</a>
-            </>}
+            </> : <nav className="header-auth" aria-label="Account">
+              <a href="#sign-in" className="header-auth-entry">Sign in</a>
+              <a href="#sign-up" className="header-auth-join">Sign up <span aria-hidden="true">↗</span></a>
+            </nav>}
           </div>
         </div>
       </header>

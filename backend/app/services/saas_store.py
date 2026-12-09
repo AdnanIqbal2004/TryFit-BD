@@ -138,6 +138,10 @@ class SaaSStore:
                 db.execute("ALTER TABLE users ADD COLUMN is_platform_owner INTEGER NOT NULL DEFAULT 0 CHECK(is_platform_owner IN (0, 1))")
             if "phone_number" not in user_columns:
                 db.execute("ALTER TABLE users ADD COLUMN phone_number TEXT")
+            if "last_signed_in_at" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN last_signed_in_at TEXT")
+            if "sign_in_count" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN sign_in_count INTEGER NOT NULL DEFAULT 0")
             db.execute(
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_verified_users_phone ON users(phone_number) "
                 "WHERE email_verified_at IS NOT NULL"
@@ -273,12 +277,18 @@ class SaaSStore:
 
     def create_session(self, token_hash: str, user_id: str, expires_at: str) -> None:
         with self._connection() as db:
-            db.execute("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)", (token_hash, user_id, expires_at, utc_now()))
+            signed_in_at = utc_now()
+            db.execute("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)", (token_hash, user_id, expires_at, signed_in_at))
+            db.execute(
+                "UPDATE users SET last_signed_in_at=?, sign_in_count=sign_in_count+1 WHERE id=?",
+                (signed_in_at, user_id),
+            )
 
     def get_session_user(self, token_hash: str) -> dict | None:
         with self._connection() as db:
             row = db.execute(
-                "SELECT u.id,u.full_name,u.email,u.email_verified_at,u.created_at,u.is_platform_owner,u.phone_number,s.expires_at "
+                "SELECT u.id,u.full_name,u.email,u.email_verified_at,u.created_at,u.is_platform_owner,u.phone_number,"
+                "u.last_signed_in_at,u.sign_in_count,s.expires_at "
                 "FROM sessions s JOIN users u ON u.id=s.user_id "
                 "WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL",
                 (token_hash, utc_now()),
@@ -302,10 +312,9 @@ class SaaSStore:
         with self._connection() as db:
             return self._dict(db.execute("SELECT id,name,slug,created_at,kind FROM organizations WHERE id=?", (organization_id,)).fetchone())
 
-    def platform_overview(self, *, page: int, page_size: int) -> dict:
-        accounts = """
+    _PLATFORM_ACCOUNTS = """
             WITH accounts AS (
-                SELECT u.id, u.full_name, u.email, u.created_at,
+                SELECT u.id, u.full_name, u.email, u.created_at, u.last_signed_in_at, u.sign_in_count,
                     u.email_verified_at IS NOT NULL AS verified,
                     CASE MIN(CASE o.kind WHEN 'customer' THEN 0 WHEN 'merchant' THEN 1 ELSE 2 END)
                         WHEN 0 THEN 'customer' WHEN 1 THEN 'merchant' ELSE 'unassigned'
@@ -317,9 +326,15 @@ class SaaSStore:
                 GROUP BY u.id
             )
         """
+
+    def platform_accounts(self) -> Iterator[sqlite3.Row]:
+        with self._connection() as db:
+            yield from db.execute(self._PLATFORM_ACCOUNTS + "SELECT * FROM accounts ORDER BY created_at DESC, id DESC")
+
+    def platform_overview(self, *, page: int, page_size: int, kind: str | None = None) -> dict:
         with self._connection() as db:
             db.execute("BEGIN")
-            counts = db.execute(accounts + """
+            counts = db.execute(self._PLATFORM_ACCOUNTS + """
                 SELECT COUNT(*) AS total,
                     COUNT(CASE WHEN kind = 'customer' THEN 1 END) AS customers,
                     COUNT(CASE WHEN kind = 'merchant' THEN 1 END) AS merchants,
@@ -329,10 +344,10 @@ class SaaSStore:
                     (SELECT COUNT(*) FROM tryon_jobs) AS tryon_requests
                 FROM accounts
             """).fetchone()
-            rows = db.execute(accounts + """
-                SELECT id, full_name, email, kind, verified, created_at FROM accounts
+            rows = db.execute(self._PLATFORM_ACCOUNTS + """
+                SELECT * FROM accounts WHERE (? IS NULL OR kind = ?)
                 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
-            """, (page_size, (page - 1) * page_size)).fetchall()
+            """, (kind, kind, page_size, (page - 1) * page_size)).fetchall()
         return {
             "counts": dict(counts),
             "accounts": [{**dict(row), "verified": bool(row["verified"])} for row in rows],

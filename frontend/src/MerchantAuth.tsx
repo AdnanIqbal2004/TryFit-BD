@@ -91,10 +91,13 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
         <figure className="auth-visual"><img src={accountEditorial} alt="" width="960" height="640" /></figure>
       </div>
       <div className="merchant-card auth-card">
-        {!actionPage && !ownerSignIn && <div className="auth-switch" aria-label="Account options">
-          <a href="#sign-in" aria-current={mode === 'login' ? 'page' : undefined} onClick={() => changeMode('login')}>Sign in</a>
-          <a href="#sign-up" aria-current={mode === 'register' ? 'page' : undefined} onClick={() => changeMode('register')}>Sign up</a>
-        </div>}
+        {!actionPage && !ownerSignIn && <>
+          <nav className="auth-mode-switch" aria-label="Account options">
+            <a href="#sign-in" aria-current={mode === 'login' ? 'page' : undefined} onClick={() => changeMode('login')}>Sign in</a>
+            <a href="#sign-up" aria-current={mode === 'register' ? 'page' : undefined} onClick={() => changeMode('register')}>Sign up</a>
+          </nav>
+          <a className="text-link admin-entry" href="#platform">Admin sign in <span aria-hidden="true">↗</span></a>
+        </>}
         <h2>{title}</h2>
         {canChooseSignIn && <div className="auth-switch sign-in-method" role="group" aria-label="Sign-in method">
           <button type="button" aria-pressed={!phoneSignIn} disabled={busy} onClick={() => { setSignInMethod('email'); setError('') }}>Email</button>
@@ -137,6 +140,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           {!ownerSignIn && <button type="button" className="text-link" onClick={() => changeMode('resend')}>Resend verification</button>}
         </div>}
         {ownerSignIn && mode !== 'login' && <button type="button" className="text-link auth-help" onClick={() => changeMode('login')}>Back to owner sign in</button>}
+        {ownerSignIn && mode === 'login' && <a className="text-link auth-help" href="#sign-in">Customer or merchant sign in</a>}
         {actionPage && <a className="text-link auth-help" href={ownerSetup ? '#platform' : '#merchant'}>Back to sign in</a>}
       </div>
     </main>

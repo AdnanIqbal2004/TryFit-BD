@@ -14,6 +14,34 @@ from app.services.job_manager import JobManager, JobNotFoundError
 from tests.conftest import make_image_bytes, sign_in_account
 
 
+def test_restart_marks_only_interrupted_jobs_as_failed(settings, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.api.auth as auth_api
+    import app.main as main_module
+
+    monkeypatch.setattr(auth_api, "get_settings", lambda: settings)
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    with TestClient(main_module.app) as client:
+        session = sign_in_account(client, account_type="customer")
+        organization_id = session["workspaces"][0]["id"]
+        cookies = dict(client.cookies)
+        store = client.app.state.saas_store
+        for job_id, status in (("queued", "waiting"), ("running", "processing"), ("finished", "done")):
+            store.create_job(
+                job_id=job_id, organization_id=organization_id, category="upper",
+                status=status, expires_at="2099-01-01T00:00:00+00:00",
+            )
+
+    with TestClient(main_module.app, cookies=cookies) as restarted:
+        history = restarted.get("/api/jobs/history").raise_for_status().json()
+    jobs = {job["job_id"]: job for job in history["jobs"]}
+    assert jobs["finished"]["status"] == "done"
+    for job_id in ("queued", "running"):
+        assert jobs[job_id]["status"] == "failed"
+        assert "server restarted" in jobs[job_id]["error_message"]
+
+
 async def _wait_for_terminal(manager: JobManager, job_id: str, timeout: float = 3.0):
     deadline = asyncio.get_running_loop().time() + timeout
     while asyncio.get_running_loop().time() < deadline:
