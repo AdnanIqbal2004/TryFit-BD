@@ -39,6 +39,7 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
+.admin-entry { color: var(--accent); }
 .auth-switch, .workspace-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
 .auth-switch button, .workspace-nav button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--accent); font-weight: 650; }
 .auth-switch button[aria-pressed="true"], .workspace-nav button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
