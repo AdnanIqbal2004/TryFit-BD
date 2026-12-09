@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     platform_setup_token: str = ""
     app_base_url: str = "http://127.0.0.1:5173"
     session_days: int = Field(default=14, ge=1, le=90)
-    verification_minutes: int = Field(default=30, ge=5, le=1440)
     password_reset_minutes: int = Field(default=30, ge=5, le=1440)
     invitation_days: int = Field(default=7, ge=1, le=30)
     smtp_host: str = ""

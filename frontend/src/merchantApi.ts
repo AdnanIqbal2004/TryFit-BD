@@ -38,7 +38,7 @@ export function previewHash(url?: string | null) {
   if (!url) return ''
   try {
     const hash = new URL(url, window.location.origin).hash
-    return /^#(verify-email|reset-password|accept-invite)\?token=/.test(hash) ? hash : ''
+    return /^#(reset-password|accept-invite)\?token=/.test(hash) ? hash : ''
   } catch {
     return ''
   }

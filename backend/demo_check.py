@@ -103,14 +103,13 @@ def main() -> None:
         with TestClient(app, base_url="https://testserver") as client:
             store = app.state.saas_store
             credentials = {"email": "colab-demo@example.test", "password": new_token()}
-            user, _ = store.create_account(
+            store.create_account(
                 full_name="TryFit Colab Demo",
                 business_name="Personal fitting room",
                 email=credentials["email"],
                 password_hash=hash_password(credentials["password"]),
                 kind="customer",
             )
-            store.mark_email_verified(user["id"])
             client.post("/api/auth/login", json=credentials).raise_for_status()
             if args.photos:
                 person_path, garment_path = args.photos

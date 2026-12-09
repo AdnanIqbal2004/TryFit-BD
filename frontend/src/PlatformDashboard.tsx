@@ -77,7 +77,7 @@ export default function PlatformDashboard() {
     { label: 'Total accounts', value: counts.total },
     { label: 'Customer accounts', value: counts.customers },
     { label: 'Merchant accounts', value: counts.merchants },
-    { label: 'Pending verification', value: counts.unverified },
+    { label: 'Unverified emails', value: counts.unverified },
   ] : []
 
   return (
@@ -136,7 +136,7 @@ export default function PlatformDashboard() {
                     <th scope="row" className="platform-account-name">{account.full_name}</th>
                     <td className="platform-account-email">{account.email}</td>
                     <td>{accountLabels[account.kind]}</td>
-                    <td><span className={`job-status ${account.verified ? 'job-done' : ''}`}>{account.verified ? 'Verified' : 'Pending'}</span></td>
+                    <td><span className={`job-status ${account.verified ? 'job-done' : ''}`}>{account.verified ? 'Verified' : 'Unverified'}</span></td>
                     <td><time dateTime={account.created_at}>{dateFormatter.format(new Date(account.created_at))}</time></td>
                     <td>{account.last_signed_in_at
                       ? <time dateTime={account.last_signed_in_at}>{signInFormatter.format(new Date(account.last_signed_in_at))}</time>

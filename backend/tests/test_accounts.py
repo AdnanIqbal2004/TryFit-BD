@@ -1,7 +1,6 @@
 """Account roles and compatibility of existing merchant workspaces."""
 
 import sqlite3
-from urllib.parse import parse_qs, urlsplit
 
 from app.services.saas_store import SaaSStore
 from tests.conftest import sign_in_account
@@ -85,7 +84,7 @@ def test_linked_phone_sign_in_and_removal(api_client):
     assert api_client.post(f"{auth}/login", json={"email": "customer@example.test", "password": password}).status_code == 200
 
 
-def test_signup_phone_becomes_available_after_email_verification(api_client):
+def test_signup_phone_is_available_immediately_and_unique(api_client):
     auth = "/api/auth"
     password = "test-password-2026"
     phone = {"phone_number": "01812345678", "password": password}
@@ -93,17 +92,12 @@ def test_signup_phone_becomes_available_after_email_verification(api_client):
     merchant = {**phone, "email": "phone-merchant@example.test", "full_name": "Phone merchant",
                 "account_type": "merchant", "business_name": "Demo store", "phone_number": "+880 1812 345678"}
 
-    def verify_registration(registration):
-        fragment = urlsplit(registration.json()["preview_url"]).fragment
-        token = parse_qs(fragment.partition("?")[2])["token"][0]
-        return api_client.post(f"{auth}/verify-email", json={"token": token})
-
     assert api_client.post(f"{auth}/register", json={**customer, "phone_number": "123"}).status_code == 422
     customer_signup = api_client.post(f"{auth}/register", json=customer)
-    merchant_signup = api_client.post(f"{auth}/register", json=merchant)
-    assert customer_signup.status_code == merchant_signup.status_code == 201
-    assert api_client.post(f"{auth}/phone-login", json=phone).status_code == 401
-    assert verify_registration(customer_signup).status_code == 200
+    assert customer_signup.status_code == 201
+    assert "preview_url" not in customer_signup.json()
+    assert api_client.post(f"{auth}/register", json=merchant).status_code == 409
+    assert api_client.post(f"{auth}/register", json={**merchant, "phone_number": None}).status_code == 201
 
     customer_login = api_client.post(f"{auth}/phone-login", json=phone)
     assert customer_login.status_code == 200
@@ -111,12 +105,30 @@ def test_signup_phone_becomes_available_after_email_verification(api_client):
     assert api_client.get(f"{auth}/phone").json() == {"phone_number": "+8801812345678"}
     api_client.post(f"{auth}/logout")
 
-    verified_merchant = verify_registration(merchant_signup)
-    assert verified_merchant.status_code == 200
-    assert "already linked" in verified_merchant.json()["message"]
     merchant_login = api_client.post(f"{auth}/login", json={"email": merchant["email"], "password": password})
     assert merchant_login.status_code == 200
     assert api_client.get(f"{auth}/phone").json() == {"phone_number": None}
+
+
+def test_legacy_pending_accounts_with_duplicate_phones_can_sign_in_by_email(api_client):
+    store = api_client.app.state.saas_store
+    password = "test-password-2026"
+    for account_type in ("customer", "merchant"):
+        sign_in_account(api_client, account_type)
+        api_client.post("/api/auth/logout")
+    with sqlite3.connect(store.path) as connection:
+        connection.execute("UPDATE users SET phone_number='+8801812345678'")
+
+    phone = {"phone_number": "01812345678", "password": password}
+    assert api_client.post("/api/auth/phone-login", json=phone).status_code == 401
+    with sqlite3.connect(store.path) as connection:
+        connection.execute("UPDATE users SET email_verified_at='2026-01-01' WHERE email='merchant@example.test'")
+    login = api_client.post("/api/auth/phone-login", json=phone)
+    assert login.status_code == 200
+    assert login.json()["user"]["email"] == "merchant@example.test"
+    api_client.post("/api/auth/logout")
+    assert api_client.post("/api/auth/login", json={"email": "customer@example.test", "password": password}).status_code == 200
+    assert api_client.post("/api/auth/password-reset/request", json={"email": "customer@example.test"}).json()["preview_url"] is None
 
 
 def test_platform_overview_requires_configured_owner_session(api_client, settings):
@@ -172,7 +184,7 @@ def test_platform_overview_requires_configured_owner_session(api_client, setting
     assert overview["owner"]["sign_in_count"] == 1
     assert overview["owner"]["last_signed_in_at"]
     assert overview["counts"] == {
-        "total": 3, "customers": 2, "merchants": 1, "unverified": 1,
+        "total": 3, "customers": 2, "merchants": 1, "unverified": 3,
         "merchant_workspaces": 1, "stores": 0, "tryon_requests": 0,
     }
     assert set(overview["accounts"][0]) == {

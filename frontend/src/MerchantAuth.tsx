@@ -4,9 +4,9 @@ import { api, postJson, previewHash } from './merchantApi'
 import type { ActionMessage, Session } from './merchantApi'
 import accountEditorial from './assets/tryfit-jade-studio.webp'
 
-type Mode = 'login' | 'register' | 'forgot' | 'resend'
+type Mode = 'login' | 'register' | 'forgot'
 type Props = { session: Session | null; onSession: (value: Session) => void; route: string }
-const modeLabels = { login: 'Sign in', register: 'Create account', forgot: 'Send reset link', resend: 'Send verification link' }
+const modeLabels = { login: 'Sign in', register: 'Create account', forgot: 'Send reset link' }
 const minimumPasswordLength = 8
 
 export default function MerchantAuth({ session, onSession, route }: Props) {
@@ -19,17 +19,17 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
   const [signInMethod, setSignInMethod] = useState<'email' | 'phone'>(route === '#phone-sign-in' ? 'phone' : 'email')
   const [action, search = ''] = route.split('?')
   const token = new URLSearchParams(search).get('token')
-  const verify = action === '#verify-email'
   const reset = action === '#reset-password'
   const invite = action === '#accept-invite'
   const ownerSetup = action === '#owner-setup'
   const ownerSignIn = action === '#platform'
-  const actionPage = verify || reset || invite || ownerSetup
+  const actionPage = reset || invite || ownerSetup
   const needsName = ownerSetup || (!actionPage && mode === 'register') || (invite && !session)
   const needsPassword = ownerSetup || reset || (invite && !session) || (!actionPage && (mode === 'register' || mode === 'login'))
   const createsPassword = ownerSetup || reset || invite || mode === 'register'
   const canChooseSignIn = !actionPage && !ownerSignIn && mode === 'login'
   const signingUp = !actionPage && mode === 'register'
+  const registrationComplete = signingUp && message !== null
   const phoneSignIn = canChooseSignIn && signInMethod === 'phone'
 
   function changeMode(next: Mode) {
@@ -49,7 +49,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
     try {
       if (actionPage) {
         if (!token) throw new Error('Open a valid link to continue.')
-        const endpoint = ownerSetup ? 'platform-setup' : verify ? 'verify-email' : reset ? 'password-reset/confirm' : 'invitations/accept'
+        const endpoint = ownerSetup ? 'platform-setup' : reset ? 'password-reset/confirm' : 'invitations/accept'
         const result = await api<ActionMessage>('/api/auth/' + endpoint, postJson({ ...values, token }))
         if (invite) {
           onSession(await api<Session>('/api/auth/me'))
@@ -64,7 +64,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
         const endpoint = ownerSignIn ? 'platform-login' : phoneSignIn ? 'phone-login' : 'login'
         onSession(await api<Session>('/api/auth/' + endpoint, postJson(values)))
       } else {
-        const endpoint = mode === 'register' ? 'register' : mode === 'forgot' ? 'password-reset/request' : 'resend-verification'
+        const endpoint = mode === 'register' ? 'register' : 'password-reset/request'
         setMessage(await api<ActionMessage>('/api/auth/' + endpoint, postJson(values)))
       }
     } catch (cause) {
@@ -74,7 +74,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
     }
   }
 
-  const title = ownerSetup ? 'Create owner account' : ownerSignIn && mode === 'login' ? 'Owner sign in' : verify ? 'Verify your email' : reset ? 'Set a new password' : invite ? 'Join the workspace' : modeLabels[mode]
+  const title = ownerSetup ? 'Create owner account' : ownerSignIn && mode === 'login' ? 'Owner sign in' : reset ? 'Set a new password' : invite ? 'Join the workspace' : modeLabels[mode]
   const developmentLink = previewHash(message?.preview_url)
 
   return (
@@ -98,7 +98,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           </nav>
           <a className="text-link admin-entry" href="#platform">Admin sign in <span aria-hidden="true">↗</span></a>
         </>}
-        <h2>{title}</h2>
+        <h2>{registrationComplete ? 'Account created' : title}</h2>
         {canChooseSignIn && <div className="auth-switch sign-in-method" role="group" aria-label="Sign-in method">
           <button type="button" aria-pressed={!phoneSignIn} disabled={busy} onClick={() => { setSignInMethod('email'); setError('') }}>Email</button>
           <button type="button" aria-pressed={phoneSignIn} disabled={busy} onClick={() => { setSignInMethod('phone'); setError('') }}>Phone number</button>
@@ -109,7 +109,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
           <p>{message.message}</p>
           {developmentLink && <a href={developmentLink}>Open development link</a>}
         </div>}
-        <form className="merchant-fields" onSubmit={submit} key={actionPage ? action : mode}>
+        {registrationComplete ? <a className="button button-primary" href="#sign-in">Sign in</a> : <form className="merchant-fields" onSubmit={submit} key={actionPage ? action : mode}>
           {needsName && <label>Full name<input name="full_name" autoComplete="name" required minLength={2} maxLength={120} /></label>}
           {!actionPage && mode === 'register' && <fieldset className="profile-types">
             <legend>Account type</legend>
@@ -122,7 +122,7 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
             : (!actionPage || ownerSetup) && <label key="email">Email address<input type="email" name="email" autoComplete={needsPassword && !createsPassword ? 'username' : 'email'} required maxLength={254} /></label>}
           {signingUp && <label>Phone number (optional)
             <input type="tel" name="phone_number" autoComplete="tel" placeholder="01712345678" maxLength={40} />
-            <small>Use this Bangladesh mobile number to sign in after you verify your email.</small>
+            <small>Use this Bangladesh mobile number to sign in.</small>
           </label>}
           {needsPassword && <div className="password-field">
             <label htmlFor="account-password">{reset ? 'New password' : 'Password'}</label>
@@ -133,11 +133,10 @@ export default function MerchantAuth({ session, onSession, route }: Props) {
             {createsPassword && <small id="password-hint">Use at least {minimumPasswordLength} characters.</small>}
           </div>}
           <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : title}</button>
-        </form>
-        {signingUp && <div className="auth-help"><a className="text-link" href="#phone-sign-in">Already registered? Sign in with phone</a></div>}
+        </form>}
+        {signingUp && !registrationComplete && <div className="auth-help"><a className="text-link" href="#phone-sign-in">Already registered? Sign in with phone</a></div>}
         {mode === 'login' && !actionPage && <div className="auth-help">
           <button type="button" className="text-link" onClick={() => changeMode('forgot')}>Forgot password?</button>
-          {!ownerSignIn && <button type="button" className="text-link" onClick={() => changeMode('resend')}>Resend verification</button>}
         </div>}
         {ownerSignIn && mode !== 'login' && <button type="button" className="text-link auth-help" onClick={() => changeMode('login')}>Back to owner sign in</button>}
         {ownerSignIn && mode === 'login' && <a className="text-link auth-help" href="#sign-in">Customer or merchant sign in</a>}

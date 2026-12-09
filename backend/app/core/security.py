@@ -61,7 +61,7 @@ class CurrentActor:
 
 
 def current_actor(request: Request, *, required: bool = True) -> CurrentActor | None:
-    """Resolve a verified browser session or a private organization API key."""
+    """Resolve a browser session or a private organization API key."""
 
     store: SaaSStore = request.app.state.saas_store
     authorization = request.headers.get("authorization", "")
@@ -71,7 +71,7 @@ def current_actor(request: Request, *, required: bool = True) -> CurrentActor | 
         if api_key:
             member = store.get_membership(api_key["created_by_user_id"], api_key["organization_id"])
             user = store.get_user(api_key["created_by_user_id"])
-            if member and member["kind"] == "merchant" and user and user["email_verified_at"] and not user["disabled_at"]:
+            if member and member["kind"] == "merchant" and user and not user["disabled_at"]:
                 store.touch_api_key(api_key["id"])
                 return CurrentActor(
                     user_id=user["id"], email=user["email"], full_name=user["full_name"],
@@ -83,7 +83,7 @@ def current_actor(request: Request, *, required: bool = True) -> CurrentActor | 
     session_token = request.cookies.get(SESSION_COOKIE)
     if session_token:
         user = store.get_session_user(token_digest(session_token))
-        if user and user["email_verified_at"]:
+        if user and not user["is_platform_owner"]:
             selected_org = request.headers.get("x-organization-id")
             member = store.get_membership(user["id"], selected_org)
             if member:
@@ -93,7 +93,7 @@ def current_actor(request: Request, *, required: bool = True) -> CurrentActor | 
                     organization_slug=member["slug"], role=member["role"], workspace_kind=member["kind"],
                 )
     if required:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in with a verified account to continue.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in to continue.")
     return None
 
 

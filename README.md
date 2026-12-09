@@ -4,7 +4,7 @@ A two-person capstone prototype for AI-generated upper-body virtual try-on. The 
 
 ## Faculty demo
 
-**Single localhost URL on Windows.** Install the backend into `backend/.venv` using the Windows development steps below. From the repository root, run `npm --prefix frontend ci`, then `npm --prefix frontend run build` and `./scripts/start-local-demo.ps1`. Open http://127.0.0.1:8014. FastAPI serves the built frontend, and local verification links use the same address. Use `-Port` if 8014 is occupied.
+**Single localhost URL on Windows.** Install the backend into `backend/.venv` using the Windows development steps below. From the repository root, run `npm --prefix frontend ci`, then `npm --prefix frontend run build` and `./scripts/start-local-demo.ps1`. Open http://127.0.0.1:8014. FastAPI serves the built frontend, and local account links use the same address. Use `-Port` if 8014 is occupied.
 
 **Previously demonstrated in Colab:** CatVTON generated a 576 × 768 upper-body preview on a Tesla T4 using an automatic mask. The denoising progress bar showed about 16 seconds for one sample. Use the notebook to show the input photos, automatic mask, and final preview. The output is an AI-generated approximation.
 
@@ -40,11 +40,11 @@ Open http://127.0.0.1:8000 on that machine. Select a clear front-facing person p
 
 ### Backend merchant API and AMD runtime
 
-The backend includes merchant registration/sign-in, email verification and password recovery, workspace memberships, API-key management, store records, job history, and workspace usage endpoints. SQLite is created at `data/tryfit.db` by default. For development without SMTP, action links are returned to the UI; configure SMTP before sending real verification or invitation emails. Store records are not Shopify/WooCommerce OAuth integrations, and billing is not included.
+The backend includes customer and merchant registration, sign-in and password recovery, workspace memberships, API-key management, store records, job history, and workspace usage endpoints. SQLite is created at `data/tryfit.db` by default. Configure SMTP to deliver invitations and password reset emails. Without SMTP, development can show invitation links and reset links for previously verified customer and merchant accounts.
 
 ### Phone number sign-in
 
-Customers and merchants can add an optional Bangladesh mobile number during sign-up and use it to sign in after email verification. Existing users can link a mobile number in **Account settings** using their current password. On the sign-in page, select **Phone number** and enter the linked number and password. Email still handles verification and recovery. Phone numbers are sign-in aliases and the app does not send SMS codes.
+Customers and merchants can sign in with their email and password immediately after signing up. They can also link an optional Bangladesh mobile number at sign-up or in **Account settings** and use it with their password. Phone numbers are sign-in aliases and the app does not send SMS codes.
 
 ### Platform owner dashboard
 

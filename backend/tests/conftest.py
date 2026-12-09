@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from io import BytesIO
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -64,9 +63,6 @@ def sign_in_account(client: TestClient, account_type: str = "merchant") -> dict:
         body["business_name"] = "Test shop"
     registered = client.post("/api/auth/register", json=body)
     assert registered.status_code == 201, registered.text
-    query = urlsplit(registered.json()["preview_url"]).fragment.partition("?")[2]
-    verified = client.post("/api/auth/verify-email", json={"token": parse_qs(query)["token"][0]})
-    assert verified.status_code == 200
     logged_in = client.post("/api/auth/login", json=credentials)
     assert logged_in.status_code == 200
     return logged_in.json()
