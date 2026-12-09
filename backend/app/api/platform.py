@@ -1,6 +1,7 @@
 """Read-only, platform-wide reporting for the configured owner."""
 
 from io import BytesIO
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from openpyxl import Workbook
@@ -12,7 +13,7 @@ from app.services.saas_store import SaaSStore
 router = APIRouter(prefix="/api/platform", tags=["platform owner"])
 
 
-def _owner_store(request: Request) -> SaaSStore:
+def _owner_context(request: Request) -> tuple[SaaSStore, dict]:
     store: SaaSStore = request.app.state.saas_store
     session = request.cookies.get(SESSION_COOKIE)
     user = store.get_session_user(token_digest(session)) if session else None
@@ -20,26 +21,37 @@ def _owner_store(request: Request) -> SaaSStore:
         raise HTTPException(401, "Sign in with a verified account to continue.")
     if not user["is_platform_owner"]:
         raise HTTPException(403, "This dashboard is only available to the platform owner.")
-    return store
+    return store, user
 
 
 @router.get("/overview")
-def overview(request: Request, response: Response, page: int = Query(default=1, ge=1, le=1_000_000)):
-    store = _owner_store(request)
+def overview(
+    request: Request, response: Response, page: int = Query(default=1, ge=1, le=1_000_000),
+    kind: Literal["customer", "merchant", "unassigned"] | None = None,
+):
+    store, owner = _owner_context(request)
     response.headers["Cache-Control"] = "no-store"
-    return store.platform_overview(page=page, page_size=20)
+    return {
+        **store.platform_overview(page=page, page_size=20, kind=kind),
+        "owner": {key: owner[key] for key in ("full_name", "email", "last_signed_in_at", "sign_in_count")},
+    }
 
 
 @router.get("/accounts.xlsx")
 def export_accounts(request: Request) -> Response:
-    store = _owner_store(request)
+    store, _ = _owner_context(request)
     workbook = Workbook(write_only=True)
-    sheet = workbook.create_sheet("Accounts")
-    sheet.freeze_panes = "A2"
-    for column, width in zip("ABCDEFG", (28, 36, 18, 18, 34, 34, 13)):
-        sheet.column_dimensions[column].width = width
-    sheet.append(("Name", "Email", "Account type", "Email status", "Joined (UTC)", "Last sign-in (UTC)", "Sign-ins"))
+    sheets = {
+        kind: workbook.create_sheet(title)
+        for kind, title in (("customer", "Customers"), ("merchant", "Merchants"), ("unassigned", "Unassigned"))
+    }
+    for sheet in sheets.values():
+        sheet.freeze_panes = "A2"
+        for column, width in zip("ABCDEFG", (28, 36, 18, 18, 34, 34, 13)):
+            sheet.column_dimensions[column].width = width
+        sheet.append(("Name", "Email", "Account type", "Email status", "Joined (UTC)", "Last sign-in (UTC)", "Sign-ins"))
     for account in store.platform_accounts():
+        sheet = sheets[account["kind"]]
         fields = (
             account["full_name"], account["email"], account["kind"].title(),
             "Verified" if account["verified"] else "Pending",
