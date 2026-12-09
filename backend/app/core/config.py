@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     retention_minutes: int = Field(default=45, gt=0)
     cleanup_interval_seconds: int = Field(default=60, gt=0)
     max_pending_jobs: int = Field(default=10, gt=0)
+    cors_origins: str = "http://localhost:5500,http://127.0.0.1:5500"
     database_url: str = "sqlite:///./data/tryfit.db"
     platform_setup_token: str = ""
     app_base_url: str = "http://127.0.0.1:5173"

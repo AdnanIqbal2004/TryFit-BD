@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, suppress
 import logging
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -61,6 +62,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="TryFit BD", version="0.1.0", lifespan=lifespan)
+cors_origins = [origin.strip() for origin in get_settings().cors_origins.split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Organization-Id"],
+)
 app.include_router(health_router)
 app.include_router(uploads_router)
 app.include_router(jobs_router)
