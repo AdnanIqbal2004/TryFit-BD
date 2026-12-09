@@ -72,6 +72,7 @@ export default function PlatformDashboard() {
     { kind: 'unassigned', label: 'Unassigned', count: counts.total - counts.customers - counts.merchants },
   ] : []
   const selectedCount = accountGroups.find(group => group.kind === kind)?.count ?? 0
+  const nameHeading = kind === 'unassigned' ? 'Full name' : `${accountLabels[kind]} name`
   const metrics = counts ? [
     { label: 'Total accounts', value: counts.total },
     { label: 'Customer accounts', value: counts.customers },
@@ -129,10 +130,11 @@ export default function PlatformDashboard() {
           {loading ? null : selectedCount === 0 ? <p>No accounts of this type yet.</p> : <>
             <div className="platform-table">
               <table aria-labelledby="platform-accounts">
-                <thead><tr><th scope="col">Name</th><th scope="col">Account type</th><th scope="col">Email status</th><th scope="col">Joined</th><th scope="col">Last sign-in</th><th scope="col">Sign-ins</th></tr></thead>
+                <thead><tr><th scope="col">{nameHeading}</th><th scope="col">Email address</th><th scope="col">Account type</th><th scope="col">Email status</th><th scope="col">Joined</th><th scope="col">Last sign-in</th><th scope="col">Sign-ins</th></tr></thead>
                 <tbody>{overview.accounts.map(account => (
                   <tr key={account.id}>
-                    <td><strong>{account.full_name}</strong><small>{account.email}</small></td>
+                    <th scope="row" className="platform-account-name">{account.full_name}</th>
+                    <td className="platform-account-email">{account.email}</td>
                     <td>{accountLabels[account.kind]}</td>
                     <td><span className={`job-status ${account.verified ? 'job-done' : ''}`}>{account.verified ? 'Verified' : 'Pending'}</span></td>
                     <td><time dateTime={account.created_at}>{dateFormatter.format(new Date(account.created_at))}</time></td>

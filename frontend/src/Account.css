@@ -48,7 +48,8 @@
 .platform-table th, .platform-table td { padding: 12px; border-bottom: 1px solid var(--line); }
 .platform-table th { font-size: 13px; color: var(--muted); }
 .platform-table td { font-size: 14px; }
-.platform-table small { display: block; overflow-wrap: anywhere; color: var(--muted); }
+.platform-table .platform-account-name { min-width: 10rem; color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.platform-table .platform-account-email { min-width: 13rem; color: var(--muted); overflow-wrap: anywhere; }
 .platform-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 18px; }
 .platform-dashboard button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 760px) {
