@@ -74,6 +74,7 @@ class CatVTONEngine:
             weight_dtype=torch.float16,
             device=self.device,
             use_tf32=False,
+            skip_safety_check=True,
         )
         masker = AutoMasker(
             densepose_ckpt=str(checkpoints / "DensePose"),
