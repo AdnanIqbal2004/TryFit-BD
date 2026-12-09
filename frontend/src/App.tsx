@@ -31,7 +31,7 @@ function App() {
   const workspaceId = workspace?.id
   const customer = workspace?.kind === 'customer'
   const settingsPage = route === '#account-settings'
-  const accountAction = ['#verify-email', '#reset-password', '#accept-invite', '#owner-setup'].includes(route.split('?')[0])
+  const accountAction = ['#reset-password', '#accept-invite', '#owner-setup'].includes(route.split('?')[0])
   const workspacePage = ['#merchant', '#customer', '#sign-in', '#phone-sign-in', '#sign-up'].includes(route)
   const platformPage = route === '#platform' || Boolean(session?.platform_owner && workspacePage)
   const accountPage = workspacePage || accountAction || platformPage || settingsPage

@@ -14,6 +14,10 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+class PhoneNumberInUse(ValueError):
+    """A phone number is already assigned to another account."""
+
+
 class SaaSStore:
     """Small transactional store for the local SaaS MVP; repositories can move to Postgres later."""
 
@@ -147,6 +151,7 @@ class SaaSStore:
                 "WHERE email_verified_at IS NOT NULL"
             )
             db.execute("DROP INDEX IF EXISTS idx_users_phone")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_users_phone_lookup ON users(phone_number)")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_single_platform_owner ON users(is_platform_owner) WHERE is_platform_owner = 1")
 
     @staticmethod
@@ -162,6 +167,10 @@ class SaaSStore:
         base_slug = "".join(c.lower() if c.isalnum() else "-" for c in business_name).strip("-")[:48] or "workspace"
         slug = f"{base_slug}-{uuid.uuid4().hex[:6]}"
         with self._connection() as db:
+            if phone_number:
+                db.execute("BEGIN IMMEDIATE")
+                if db.execute("SELECT 1 FROM users WHERE phone_number=?", (phone_number,)).fetchone():
+                    raise PhoneNumberInUse
             db.execute(
                 "INSERT INTO users(id,full_name,email,password_hash,created_at,phone_number) VALUES(?,?,?,?,?,?)",
                 (user_id, full_name.strip(), email.lower().strip(), password_hash, now, phone_number),
@@ -186,17 +195,26 @@ class SaaSStore:
 
     def get_user_by_phone(self, phone_number: str) -> dict | None:
         with self._connection() as db:
-            return self._dict(db.execute(
+            users = db.execute(
                 "SELECT id,full_name,email,password_hash,email_verified_at,disabled_at,is_platform_owner "
-                "FROM users WHERE phone_number=? AND email_verified_at IS NOT NULL",
+                "FROM users WHERE phone_number=? ORDER BY email_verified_at IS NULL LIMIT 2",
                 (phone_number,),
-            ).fetchone())
+            ).fetchall()
+            # Older pending signups could share a number. Keep the previously
+            # verified binding and require email sign-in if there is no clear match.
+            if len(users) == 1 or (users and users[0]["email_verified_at"] is not None):
+                return dict(users[0])
+            return None
 
     def set_user_phone(self, user_id: str, current_password_hash: str, phone_number: str | None) -> bool:
         with self._connection() as db:
+            if phone_number:
+                db.execute("BEGIN IMMEDIATE")
+                if db.execute("SELECT 1 FROM users WHERE phone_number=? AND id<>?", (phone_number, user_id)).fetchone():
+                    raise PhoneNumberInUse
             return db.execute(
                 "UPDATE users SET phone_number=? WHERE id=? AND password_hash=? "
-                "AND disabled_at IS NULL AND is_platform_owner=0 AND email_verified_at IS NOT NULL",
+                "AND disabled_at IS NULL AND is_platform_owner=0",
                 (phone_number, user_id, current_password_hash),
             ).rowcount == 1
 
@@ -255,20 +273,6 @@ class SaaSStore:
                 return None
             db.execute("UPDATE email_tokens SET consumed_at=? WHERE token_hash=?", (now, token_hash))
             return dict(row)
-
-    def mark_email_verified(self, user_id: str) -> bool:
-        """Verify the email and report whether the requested phone was already taken."""
-        with self._connection() as db:
-            now = utc_now()
-            try:
-                db.execute("UPDATE users SET email_verified_at=? WHERE id=? AND email_verified_at IS NULL", (now, user_id))
-            except sqlite3.IntegrityError:
-                db.execute(
-                    "UPDATE users SET email_verified_at=?,phone_number=NULL WHERE id=? AND email_verified_at IS NULL",
-                    (now, user_id),
-                )
-                return True
-        return False
 
     def update_password(self, user_id: str, password_hash: str) -> None:
         with self._connection() as db:

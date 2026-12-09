@@ -1,4 +1,4 @@
-"""Merchant registration, email verification, sessions, and recovery."""
+"""Account registration, sessions, and recovery."""
 from datetime import datetime, timedelta, timezone
 import hmac
 import re
@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.core.config import get_settings
 from app.core.security import SESSION_COOKIE, current_actor, hash_password, new_token, token_digest, verify_password
 from app.services.email import action_link, send_action_email
-from app.services.saas_store import SaaSStore
+from app.services.saas_store import PhoneNumberInUse, SaaSStore
 
 router = APIRouter(prefix="/api/auth", tags=["merchant accounts"])
 MIN_PASSWORD_LENGTH = 8
@@ -39,9 +39,6 @@ class PhoneChange(BaseModel):
 
 class EmailBody(BaseModel):
     email: str
-
-class TokenBody(BaseModel):
-    token: str
 
 class PasswordBody(BaseModel):
     token: str
@@ -82,8 +79,8 @@ def _bangladesh_mobile(value: str) -> str:
 def _phone_account(request: Request) -> dict:
     raw = request.cookies.get(SESSION_COOKIE)
     user = _store(request).get_session_user(token_digest(raw)) if raw else None
-    if not user or not user["email_verified_at"]:
-        raise HTTPException(401, "Sign in with a verified account to continue.")
+    if not user:
+        raise HTTPException(401, "Sign in to continue.")
     if user["is_platform_owner"]:
         raise HTTPException(403, "Platform owners sign in with email.")
     return user
@@ -99,7 +96,7 @@ def _session(request: Request, response: Response, user_id: str) -> None:
 
 @router.post("/register", status_code=201)
 def register(body: RegisterBody, request: Request):
-    email, store, settings = _email(body.email), _store(request), get_settings()
+    email, store = _email(body.email), _store(request)
     if store.get_user_by_email(email):
         raise HTTPException(409, "An account with this email already exists. Try signing in or resetting the password.")
     name = body.full_name.strip()
@@ -111,7 +108,7 @@ def register(body: RegisterBody, request: Request):
     entered_phone = (body.phone_number or "").strip()
     phone_number = _bangladesh_mobile(entered_phone) if entered_phone else None
     try:
-        user, organization = store.create_account(
+        _, organization = store.create_account(
             full_name=name,
             business_name=business_name if body.account_type == "merchant" else "Personal fitting room",
             email=email,
@@ -119,22 +116,13 @@ def register(body: RegisterBody, request: Request):
             kind=body.account_type,
             phone_number=phone_number,
         )
-        raw = new_token()
-        store.create_email_token(token_hash=token_digest(raw), purpose="verify", user_id=user["id"], email=email, expires_at=_expiry(settings.verification_minutes))
-        preview = send_action_email(settings, email, "Verify your TryFit BD email", action_link(settings, "verify-email", raw))
-    except RuntimeError as exc:
-        raise HTTPException(503, str(exc)) from exc
-    return {"message": "Check your email for a verification link.", "preview_url": preview, "workspace": {"id": organization["id"], "name": organization["name"], "kind": organization["kind"]}}
-
-@router.post("/verify-email")
-def verify_email(body: TokenBody, request: Request):
-    token = _store(request).consume_email_token(token_hash=token_digest(body.token), purpose="verify")
-    if not token:
-        raise HTTPException(400, "This verification link is invalid or expired. Request another one.")
-    phone_conflict = _store(request).mark_email_verified(token["user_id"])
-    if phone_conflict:
-        return {"message": "Email verified. This phone number is already linked to another account. Sign in with email to update it."}
-    return {"message": "Email verified. You can now sign in."}
+    except PhoneNumberInUse as exc:
+        raise HTTPException(409, "This phone number is already linked to an account.") from exc
+    except IntegrityError as exc:
+        if not store.get_user_by_email(email):
+            raise
+        raise HTTPException(409, "An account with this email already exists. Try signing in or resetting the password.") from exc
+    return {"message": "Account created. You can now sign in.", "workspace": {"id": organization["id"], "name": organization["name"], "kind": organization["kind"]}}
 
 
 @router.post("/platform-setup", status_code=201)
@@ -150,28 +138,15 @@ def setup_platform(body: PlatformSetupBody, request: Request):
         raise HTTPException(409, "Owner setup is already complete or this email is already registered.")
     return {"message": "Owner account created. Sign in to open the dashboard."}
 
-@router.post("/resend-verification")
-def resend_verification(body: EmailBody, request: Request):
-    email, store, settings = _email(body.email), _store(request), get_settings()
-    user, preview = store.get_user_by_email(email), None
-    if user and not user["email_verified_at"]:
-        raw = new_token()
-        store.create_email_token(token_hash=token_digest(raw), purpose="verify", user_id=user["id"], email=email, expires_at=_expiry(settings.verification_minutes))
-        try:
-            preview = send_action_email(settings, email, "Verify your TryFit BD email", action_link(settings, "verify-email", raw))
-        except RuntimeError as exc:
-            raise HTTPException(503, str(exc)) from exc
-    return {"message": "If the account needs verification, a link has been sent.", "preview_url": preview}
-
 def _login(user: dict | None, password: str, request: Request, response: Response, *, platform_owner: bool, identifier: str = "Email"):
     matches = verify_password(password, user["password_hash"] if user else DUMMY_PASSWORD_HASH)
     if not user or user["disabled_at"] or not matches:
         raise HTTPException(401, f"{identifier} or password is incorrect.")
-    if not user["email_verified_at"]:
-        raise HTTPException(403, "Verify your email before signing in.")
     if bool(user["is_platform_owner"]) != platform_owner:
         detail = "Sign in with your platform owner account." if platform_owner else "Use the owner sign-in page for this account."
         raise HTTPException(403, detail)
+    if platform_owner and not user["email_verified_at"]:
+        raise HTTPException(403, "Use your configured platform owner account.")
     _session(request, response, user["id"])
     return _session_payload(request, user["id"], user["full_name"], user["email"], platform_owner=platform_owner)
 
@@ -211,7 +186,7 @@ def update_phone(body: PhoneChange, request: Request, response: Response):
     phone = _bangladesh_mobile(body.phone_number) if body.phone_number else None
     try:
         updated = store.set_user_phone(user["id"], user["password_hash"], phone)
-    except IntegrityError as exc:
+    except PhoneNumberInUse as exc:
         raise HTTPException(409, "This phone number is already linked to an account.") from exc
     if not updated:
         raise HTTPException(409, "Your account changed. Sign in again before updating your phone.")
@@ -240,7 +215,8 @@ def me(request: Request):
 def request_password_reset(body: EmailBody, request: Request):
     email, store, settings = _email(body.email), _store(request), get_settings()
     user, preview = store.get_user_by_email(email), None
-    if user and user["email_verified_at"] and (not user["is_platform_owner"] or settings.smtp_host):
+    can_preview = user and user["email_verified_at"] and not user["is_platform_owner"]
+    if user and (settings.smtp_host or can_preview):
         raw = new_token()
         store.create_email_token(token_hash=token_digest(raw), purpose="reset", user_id=user["id"], email=email, expires_at=_expiry(settings.password_reset_minutes))
         try:
@@ -255,7 +231,7 @@ def confirm_password_reset(body: PasswordBody, request: Request):
     store = _store(request)
     token = store.consume_email_token(token_hash=token_digest(body.token), purpose="reset")
     user = store.get_user(token["user_id"]) if token else None
-    if not user or (user["is_platform_owner"] and not settings.smtp_host):
+    if not user or (not settings.smtp_host and (user["is_platform_owner"] or not user["email_verified_at"])):
         raise HTTPException(400, "This password reset link is invalid or expired.")
     store.update_password(user["id"], hash_password(body.password))
     return {"message": "Password updated. Sign in with your new password."}

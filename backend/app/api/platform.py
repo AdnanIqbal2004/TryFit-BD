@@ -17,10 +17,12 @@ def _owner_context(request: Request) -> tuple[SaaSStore, dict]:
     store: SaaSStore = request.app.state.saas_store
     session = request.cookies.get(SESSION_COOKIE)
     user = store.get_session_user(token_digest(session)) if session else None
-    if not user or not user["email_verified_at"]:
-        raise HTTPException(401, "Sign in with a verified account to continue.")
+    if not user:
+        raise HTTPException(401, "Sign in to continue.")
     if not user["is_platform_owner"]:
         raise HTTPException(403, "This dashboard is only available to the platform owner.")
+    if not user["email_verified_at"]:
+        raise HTTPException(401, "Sign in with your configured platform owner account.")
     return store, user
 
 
@@ -54,7 +56,7 @@ def export_accounts(request: Request) -> Response:
         sheet = sheets[account["kind"]]
         fields = (
             account["full_name"], account["email"], account["kind"].title(),
-            "Verified" if account["verified"] else "Pending",
+            "Verified" if account["verified"] else "Unverified",
             account["created_at"], account["last_signed_in_at"] or "",
         )
         row = []
