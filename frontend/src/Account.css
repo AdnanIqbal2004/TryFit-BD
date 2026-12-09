@@ -42,6 +42,8 @@
 .platform-activity div { display: flex; gap: 8px; align-items: baseline; }
 .platform-activity dd { margin: 0; font-weight: 700; color: var(--accent); }
 .platform-table { overflow-x: auto; }
+.platform-accounts-heading { flex-wrap: wrap; }
+.platform-report-note { color: var(--muted); font-size: 14px; margin-block: 8px 12px; }
 .platform-table table { border-collapse: collapse; width: 100%; text-align: left; }
 .platform-table th, .platform-table td { padding: 12px; border-bottom: 1px solid var(--line); }
 .platform-table th { font-size: 13px; color: var(--muted); }
