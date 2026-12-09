@@ -280,14 +280,15 @@ class SaaSStore:
             signed_in_at = utc_now()
             db.execute("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)", (token_hash, user_id, expires_at, signed_in_at))
             db.execute(
-                "UPDATE users SET last_signed_in_at=?, sign_in_count=sign_in_count+1 WHERE id=? AND is_platform_owner=0",
+                "UPDATE users SET last_signed_in_at=?, sign_in_count=sign_in_count+1 WHERE id=?",
                 (signed_in_at, user_id),
             )
 
     def get_session_user(self, token_hash: str) -> dict | None:
         with self._connection() as db:
             row = db.execute(
-                "SELECT u.id,u.full_name,u.email,u.email_verified_at,u.created_at,u.is_platform_owner,u.phone_number,s.expires_at "
+                "SELECT u.id,u.full_name,u.email,u.email_verified_at,u.created_at,u.is_platform_owner,u.phone_number,"
+                "u.last_signed_in_at,u.sign_in_count,s.expires_at "
                 "FROM sessions s JOIN users u ON u.id=s.user_id "
                 "WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL",
                 (token_hash, utc_now()),
@@ -330,7 +331,7 @@ class SaaSStore:
         with self._connection() as db:
             yield from db.execute(self._PLATFORM_ACCOUNTS + "SELECT * FROM accounts ORDER BY created_at DESC, id DESC")
 
-    def platform_overview(self, *, page: int, page_size: int) -> dict:
+    def platform_overview(self, *, page: int, page_size: int, kind: str | None = None) -> dict:
         with self._connection() as db:
             db.execute("BEGIN")
             counts = db.execute(self._PLATFORM_ACCOUNTS + """
@@ -344,9 +345,9 @@ class SaaSStore:
                 FROM accounts
             """).fetchone()
             rows = db.execute(self._PLATFORM_ACCOUNTS + """
-                SELECT * FROM accounts
+                SELECT * FROM accounts WHERE (? IS NULL OR kind = ?)
                 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
-            """, (page_size, (page - 1) * page_size)).fetchall()
+            """, (kind, kind, page_size, (page - 1) * page_size)).fetchall()
         return {
             "counts": dict(counts),
             "accounts": [{**dict(row), "verified": bool(row["verified"])} for row in rows],

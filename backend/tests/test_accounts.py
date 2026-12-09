@@ -168,6 +168,9 @@ def test_platform_overview_requires_configured_owner_session(api_client, setting
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     overview = response.json()
+    assert overview["owner"]["email"] == credentials["email"]
+    assert overview["owner"]["sign_in_count"] == 1
+    assert overview["owner"]["last_signed_in_at"]
     assert overview["counts"] == {
         "total": 3, "customers": 2, "merchants": 1, "unverified": 1,
         "merchant_workspaces": 1, "stores": 0, "tryon_requests": 0,
@@ -180,6 +183,10 @@ def test_platform_overview_requires_configured_owner_session(api_client, setting
     assert overview["accounts"][0]["sign_in_count"] == 0
     assert all(row["sign_in_count"] == 1 and row["last_signed_in_at"] for row in overview["accounts"][1:])
     assert api_client.get(path, params={"page": 2}).json()["accounts"] == []
+    customers = api_client.get(path, params={"kind": "customer"}).json()["accounts"]
+    merchants = api_client.get(path, params={"kind": "merchant"}).json()["accounts"]
+    assert len(customers) == 2 and all(row["kind"] == "customer" for row in customers)
+    assert len(merchants) == 1 and merchants[0]["kind"] == "merchant"
 
     downloaded = api_client.get(export)
     assert downloaded.status_code == 200
@@ -187,7 +194,10 @@ def test_platform_overview_requires_configured_owner_session(api_client, setting
     assert "tryfit-bd-accounts.xlsx" in downloaded.headers["content-disposition"]
     workbook = load_workbook(BytesIO(downloaded.content), read_only=True)
     try:
-        header, pending, customer_row, merchant_row = list(workbook["Accounts"].iter_rows())
+        assert workbook.sheetnames == ["Customers", "Merchants", "Unassigned"]
+        header, pending, customer_row = list(workbook["Customers"].iter_rows())
+        _, merchant_row = list(workbook["Merchants"].iter_rows())
+        assert len(list(workbook["Unassigned"].iter_rows())) == 1
         assert [cell.value for cell in header][-2:] == ["Last sign-in (UTC)", "Sign-ins"]
         assert pending[0].value == "=1+1" and pending[0].data_type == "s"
         assert customer_row[2].value == "Customer" and customer_row[-1].value == 1
