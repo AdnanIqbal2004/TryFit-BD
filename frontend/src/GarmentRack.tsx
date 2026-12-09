@@ -1,12 +1,12 @@
 import { useId, useRef, useState } from 'react'
-import panjabi from './assets/rack-panjabi.jpg'
+import dropShoulder from './assets/rack-drop-shoulder.jpg'
 import kurti from './assets/rack-kurti.jpg'
 import shirt from './assets/rack-shirt.jpg'
 import './FittingRoom.css'
 
 const garments = [
-  { id: 'panjabi', name: 'Indigo Panjabi', image: panjabi, iconColor: '#a9bff0',
-    outline: 'M17 7l3-2h8l3 2 8 5 6 19-6 2-5-12 1 23H13l1-23-5 12-6-2 6-19z M20 5v6h8V5 M24 11v13' },
+  { id: 'drop-shoulder', name: 'Maroon Drop-Shoulder Tee', image: dropShoulder, iconColor: '#dca6b2',
+    outline: 'M16 9l4-3h8l4 3 8 5 5 12-9 4-2-5v17H14V25l-2 5-9-4 5-12z M20 6a4 4 0 0 0 8 0 M9 15l5 5 M39 15l-5 5' },
   { id: 'kurti', name: 'Rose Block-print Kurti', image: kurti, iconColor: '#edaaaf',
     outline: 'M17 7h3l4 5 4-5h3l8 5 5 13-6 3-5-10-1 10 6 16H10l6-16-1-10-5 10-6-3 5-13z M17 37l3-3 4 3 4-3 3 3' },
   { id: 'shirt', name: 'Sage Linen Shirt', image: shirt, iconColor: '#acd88c',
