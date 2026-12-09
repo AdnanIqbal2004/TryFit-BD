@@ -4,6 +4,8 @@ A two-person capstone prototype for AI-generated upper-body virtual try-on. The 
 
 ## Faculty demo
 
+**Single localhost URL on Windows.** Install the backend into `backend/.venv` using the Windows development steps below. From the repository root, run `npm --prefix frontend ci`, then `npm --prefix frontend run build` and `./scripts/start-local-demo.ps1`. Open http://127.0.0.1:8014. FastAPI serves the built frontend, and local verification links use the same address. Use `-Port` if 8014 is occupied.
+
 **Previously demonstrated in Colab:** CatVTON generated a 576 × 768 upper-body preview on a Tesla T4 using an automatic mask. The denoising progress bar showed about 16 seconds for one sample. Use the notebook to show the input photos, automatic mask, and final preview. The output is an AI-generated approximation.
 
 **Offline demo:** Open **The fitting room → Try a sample** to compare the CatVTON demo's Simon portrait with the TryFit BD Colab cardigan result. The bundled WebP files use a resized [original CatVTON demo photo](https://huggingface.co/spaces/zhengchong/CatVTON/blob/24a6952918a8c6168b89ae32ad61e7e447e3987b/resource/demo/example/person/men/Simon_1.png) and the result cropped from the Colab capture. The sample assets are provided under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for the academic demo.
