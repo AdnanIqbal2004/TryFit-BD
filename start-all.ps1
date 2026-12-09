@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # Start-All.ps1 — One-command setup and runner for TryFit BD.
 #
 # First run:  Installs Python venv, PyTorch CUDA, backend deps,
@@ -42,6 +42,17 @@ function Write-Warn([string]$msg) {
 
 function Write-Error([string]$msg) {
     Write-Host "[ERR]  $msg" -ForegroundColor Red
+}
+
+function Invoke-QuietNativeCommand([string]$filePath, [string[]]$arguments) {
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $filePath @arguments 2>&1 | Out-Null
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
 }
 
 # ============================================================================
@@ -132,23 +143,39 @@ if (-not (Test-Path $pythonExe)) {
 
 # Upgrade pip
 Write-Info "Upgrading pip..."
-& $pipExe install --upgrade pip > $null 2>&1
+$pipUpgradeExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", "--upgrade", "pip")
+if ($pipUpgradeExitCode -ne 0) {
+    Write-Warn "Could not upgrade pip; continuing with the installed version."
+}
 
 # Install PyTorch with CUDA support
 Write-Info "Installing PyTorch (CUDA)..."
-& $pipExe install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 > $null 2>&1
-if ($LASTEXITCODE -ne 0) {
+$torchInstallExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", "torch", "torchvision", "torchaudio", "--index-url", "https://download.pytorch.org/whl/cu128")
+if ($torchInstallExitCode -ne 0) {
     Write-Warn "PyTorch CUDA install failed, trying CPU-only..."
-    & $pipExe install torch torchvision torchaudio > $null 2>&1
+    $torchInstallExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", "torch", "torchvision", "torchaudio")
+}
+if ($torchInstallExitCode -ne 0) {
+    Write-Error "PyTorch could not be installed. Check the Python version and network connection, then retry."
+    exit 1
 }
 Write-Success "PyTorch installed."
 
 # Install backend package dependencies
 Write-Info "Installing backend dependencies..."
-& $pipExe install -e "backend" > $null 2>&1
-if ($LASTEXITCODE -ne 0) {
+$backendInstallExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", "-e", "backend")
+if ($backendInstallExitCode -ne 0) {
     # Try from backend dir
-    & $pipExe install -e . > $null 2>&1
+    Push-Location $backendDir
+    try {
+        $backendInstallExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", "-e", ".")
+    } finally {
+        Pop-Location
+    }
+}
+if ($backendInstallExitCode -ne 0) {
+    Write-Error "Backend dependencies could not be installed."
+    exit 1
 }
 Write-Success "Backend dependencies installed."
 
@@ -161,15 +188,18 @@ $aiDeps = @(
     "diffusers", "matplotlib", "setuptools", "huggingface_hub"
 )
 foreach ($dep in $aiDeps) {
-    & $pipExe install $dep > $null 2>&1
+    $dependencyExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", $dep)
+    if ($dependencyExitCode -ne 0) {
+        Write-Warn "Could not install optional CatVTON dependency: $dep"
+    }
 }
 Write-Success "AI dependencies installed."
 
 # Try to install detectron2 (needed for DensePose automatic masking)
 Write-Info "Attempting detectron2 install (for DensePose masking)..."
 try {
-    & $pipExe install detectron2 > $null 2>&1
-    if ($LASTEXITCODE -eq 0) {
+    $detectronInstallExitCode = Invoke-QuietNativeCommand -filePath $pipExe -arguments @("install", "detectron2")
+    if ($detectronInstallExitCode -eq 0) {
         Write-Success "detectron2 installed."
     } else {
         Write-Warn "detectron2 not installed (DensePose masking will use stub fallback)."
@@ -180,7 +210,7 @@ try {
 
 # Verify torch + CUDA
 Write-Info "Verifying CUDA..."
-$cudaCheck = & $pythonExe -c "import torch; print('cuda=' + str(torch.cuda.is_available()))" 2>$null
+$cudaCheck = & $pythonExe -c 'import torch; print("cuda=" + str(torch.cuda.is_available()))' 2>$null
 if ($cudaCheck -match "cuda=True") {
     Write-Success "CUDA is available."
 } else {
@@ -196,7 +226,7 @@ $pipelinePy = Join-Path $catvtonDir "model\pipeline.py"
 
 if (-not (Test-Path $pipelinePy)) {
     Write-Info "CatVTON source not found. Downloading from HuggingFace Spaces..."
-    & $pythonExe -c @"
+    $downloadScript = @"
 from huggingface_hub import snapshot_download
 import os
 path = snapshot_download(
@@ -207,8 +237,11 @@ path = snapshot_download(
     ignore_patterns=['*.bin','*.safetensors','*.pth','*.pt','*.ckpt','*.onnx','.git/*'],
 )
 print('Downloaded to:', path)
-"@ 2>&1
-    if ($LASTEXITCODE -eq 0 -and (Test-Path $pipelinePy)) {
+"@
+    $downloadOutput = & $pythonExe -c $downloadScript 2>&1
+    $downloadExitCode = $LASTEXITCODE
+    $downloadOutput | ForEach-Object { Write-Host $_ }
+    if ($downloadExitCode -eq 0 -and (Test-Path $pipelinePy)) {
         Write-Success "CatVTON source downloaded."
     } else {
         Write-Warn "Could not download CatVTON source (live try-on will be unavailable)."
@@ -225,10 +258,14 @@ $nodeModules = Join-Path $frontendDir "node_modules"
 
 if (-not (Test-Path $nodeModules)) {
     Write-Info "Installing frontend npm packages..."
-    & npm ci --prefix $frontendDir > $null 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    $npmInstallExitCode = Invoke-QuietNativeCommand -filePath "npm" -arguments @("ci", "--prefix", $frontendDir)
+    if ($npmInstallExitCode -ne 0) {
         Write-Warn "npm ci failed, trying npm install..."
-        & npm install --prefix $frontendDir > $null 2>&1
+        $npmInstallExitCode = Invoke-QuietNativeCommand -filePath "npm" -arguments @("install", "--prefix", $frontendDir)
+    }
+    if ($npmInstallExitCode -ne 0) {
+        Write-Error "Frontend dependencies could not be installed."
+        exit 1
     }
     Write-Success "Frontend dependencies installed."
 } else {
