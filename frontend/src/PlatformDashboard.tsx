@@ -18,6 +18,8 @@ type Overview = {
     kind: 'customer' | 'merchant' | 'unassigned'
     verified: boolean
     created_at: string
+    last_signed_in_at: string | null
+    sign_in_count: number
   }[]
   page: number
   page_size: number
@@ -26,6 +28,7 @@ type Overview = {
 const accountLabels = { customer: 'Customer', merchant: 'Merchant', unassigned: 'Unassigned' }
 const countFormatter = new Intl.NumberFormat()
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+const signInFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export default function PlatformDashboard() {
   const [overview, setOverview] = useState<Overview | null>(null)
@@ -89,17 +92,25 @@ export default function PlatformDashboard() {
           <div><dt>Try-on requests</dt><dd>{countFormatter.format(counts.tryon_requests)}</dd></div>
         </dl>
         <section className="merchant-card dashboard-panel" aria-labelledby="platform-accounts">
-          <div className="panel-heading"><h2 id="platform-accounts">Accounts</h2></div>
+          <div className="panel-heading platform-accounts-heading">
+            <h2 id="platform-accounts">Accounts</h2>
+            <a className="button button-outline" href="/api/platform/accounts.xlsx" download>Download Excel</a>
+          </div>
+          <p className="platform-report-note">Sign-in activity is recorded from the date this report was enabled.</p>
           {counts.total === 0 ? <p>No accounts yet.</p> : <>
             <div className="platform-table">
               <table aria-labelledby="platform-accounts">
-                <thead><tr><th scope="col">Name</th><th scope="col">Account type</th><th scope="col">Email status</th><th scope="col">Joined</th></tr></thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Account type</th><th scope="col">Email status</th><th scope="col">Joined</th><th scope="col">Last sign-in</th><th scope="col">Sign-ins</th></tr></thead>
                 <tbody>{overview.accounts.map(account => (
                   <tr key={account.id}>
                     <td><strong>{account.full_name}</strong><small>{account.email}</small></td>
                     <td>{accountLabels[account.kind]}</td>
                     <td><span className={`job-status ${account.verified ? 'job-done' : ''}`}>{account.verified ? 'Verified' : 'Pending'}</span></td>
                     <td><time dateTime={account.created_at}>{dateFormatter.format(new Date(account.created_at))}</time></td>
+                    <td>{account.last_signed_in_at
+                      ? <time dateTime={account.last_signed_in_at}>{signInFormatter.format(new Date(account.last_signed_in_at))}</time>
+                      : 'No sign-in recorded'}</td>
+                    <td>{countFormatter.format(account.sign_in_count)}</td>
                   </tr>
                 ))}</tbody>
               </table>
